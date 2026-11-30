@@ -1,8 +1,10 @@
 import {
   ActionIcon,
   Alert,
+  Anchor,
   Badge,
   Button,
+  Checkbox,
   Collapse,
   Drawer,
   Input,
@@ -12,7 +14,9 @@ import {
   Popover,
   Tooltip,
   createTheme,
+  defaultVariantColorsResolver,
   type MantineColorsTuple,
+  type VariantColorsResolver,
 } from '@mantine/core';
 import classes from './components.module.css';
 
@@ -20,6 +24,20 @@ const scale = (name: string): MantineColorsTuple =>
   [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(
     (shade) => `var(--fb-${name}-${shade})`,
   ) as unknown as MantineColorsTuple;
+
+const PRIMARY_COLORS = new Set([undefined, 'brand', 'blue']);
+
+const variantColorResolver: VariantColorsResolver = (input) => {
+  const colors = defaultVariantColorsResolver(input);
+  if (input.variant === 'filled' && PRIMARY_COLORS.has(input.color)) {
+    return {
+      ...colors,
+      color: 'var(--fb-accent-contrast)',
+      hoverColor: 'var(--fb-accent-contrast)',
+    };
+  }
+  return colors;
+};
 
 const transitionProps = { transition: 'fade', duration: 150 } as const;
 
@@ -30,6 +48,7 @@ export const theme = createTheme({
   defaultRadius: 'sm',
   activeClassName: '',
   cursorType: 'pointer',
+  variantColorResolver,
 
   colors: {
     brand: scale('brand'),
@@ -104,6 +123,10 @@ export const theme = createTheme({
     Button: Button.extend({ classNames: { root: classes.button } }),
     ActionIcon: ActionIcon.extend({
       classNames: { root: classes.actionIcon },
+    }),
+    Anchor: Anchor.extend({ defaultProps: { underline: 'always' } }),
+    Checkbox: Checkbox.extend({
+      defaultProps: { iconColor: 'var(--fb-accent-contrast)' },
     }),
     Badge: Badge.extend({
       defaultProps: { radius: 'xs' },

@@ -1,7 +1,7 @@
 import { AppShell, Group } from '@mantine/core';
-import { IconBuildingFactory2 } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { ColorSchemeToggle } from './ColorSchemeToggle';
+import { BrandMark } from '../display/BrandMark';
 import classes from './AppLayout.module.css';
 
 interface AppHeaderProps {
@@ -13,7 +13,7 @@ export function AppHeader({ children }: AppHeaderProps) {
     <AppShell.Header>
       <div className={classes.header}>
         <div className={classes.brand}>
-          <IconBuildingFactory2 size={22} className={classes.brandMark} />
+          <BrandMark size={28} />
           FinanceBoard
         </div>
         <Group gap="md" wrap="nowrap">

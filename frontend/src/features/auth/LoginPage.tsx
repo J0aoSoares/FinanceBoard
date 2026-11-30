@@ -1,6 +1,6 @@
 import { Alert, Button, PasswordInput, Stack, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
-import { IconAlertTriangle, IconBuildingFactory2 } from '@tabler/icons-react';
+import { IconAlertTriangle } from '@tabler/icons-react';
 import { useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/use-auth';
@@ -10,6 +10,7 @@ import {
   loginFormValidation,
   type LoginFormValues,
 } from './login-form';
+import { BrandMark } from '../../components/display/BrandMark';
 import classes from './LoginPage.module.css';
 
 export function LoginPage() {
@@ -58,7 +59,7 @@ export function LoginPage() {
           <Stack gap="lg">
             <Stack gap="xs">
               <div className={classes.brand}>
-                <IconBuildingFactory2 size={24} className={classes.brandMark} />
+                <BrandMark size={32} />
                 FinanceBoard
               </div>
               <p className={classes.subtitle}>Entre para acessar o painel.</p>

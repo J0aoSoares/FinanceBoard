@@ -1,22 +1,6 @@
 :root {
-  --fb-accent: #1d9bf0;
-
   --fb-white: #ffffff;
   --fb-black: #000000;
-
-  --fb-accent-strong: color-mix(in srgb, var(--fb-accent) 76%, var(--fb-black));
-  --fb-accent-subtle: color-mix(in srgb, var(--fb-accent) 12%, transparent);
-
-  --fb-brand-0: color-mix(in srgb, var(--fb-accent) 8%, var(--fb-white));
-  --fb-brand-1: color-mix(in srgb, var(--fb-accent) 16%, var(--fb-white));
-  --fb-brand-2: color-mix(in srgb, var(--fb-accent) 32%, var(--fb-white));
-  --fb-brand-3: color-mix(in srgb, var(--fb-accent) 56%, var(--fb-white));
-  --fb-brand-4: color-mix(in srgb, var(--fb-accent) 80%, var(--fb-white));
-  --fb-brand-5: var(--fb-accent);
-  --fb-brand-6: var(--fb-accent-strong);
-  --fb-brand-7: color-mix(in srgb, var(--fb-accent) 64%, var(--fb-black));
-  --fb-brand-8: color-mix(in srgb, var(--fb-accent) 50%, var(--fb-black));
-  --fb-brand-9: color-mix(in srgb, var(--fb-accent) 30%, var(--fb-black));
 
   --fb-gray-0: #f7f9f9;
   --fb-gray-1: #eff3f4;
@@ -116,6 +100,22 @@
 
 :root,
 :root[data-mantine-color-scheme='light'] {
+  --fb-accent: var(--fb-gray-9);
+  --fb-accent-hover: color-mix(in srgb, var(--fb-accent) 85%, var(--fb-white));
+  --fb-accent-contrast: var(--fb-white);
+  --fb-accent-subtle: color-mix(in srgb, var(--fb-accent) 10%, transparent);
+
+  --fb-brand-0: var(--fb-gray-0);
+  --fb-brand-1: var(--fb-gray-1);
+  --fb-brand-2: var(--fb-gray-3);
+  --fb-brand-3: var(--fb-gray-5);
+  --fb-brand-4: var(--fb-gray-6);
+  --fb-brand-5: var(--fb-accent-hover);
+  --fb-brand-6: var(--fb-accent);
+  --fb-brand-7: var(--fb-accent-hover);
+  --fb-brand-8: var(--fb-black);
+  --fb-brand-9: var(--fb-black);
+
   --fb-body: var(--fb-white);
   --fb-surface: var(--fb-white);
   --fb-surface-raised: var(--fb-white);
@@ -129,11 +129,11 @@
   --fb-border: var(--fb-gray-1);
   --fb-border-strong: var(--fb-gray-4);
 
-  --fb-brand: var(--fb-accent-strong);
-  --fb-brand-hover: var(--fb-brand-7);
-  --fb-brand-contrast: var(--fb-white);
+  --fb-brand: var(--fb-accent);
+  --fb-brand-hover: var(--fb-accent-hover);
+  --fb-brand-contrast: var(--fb-accent-contrast);
   --fb-brand-subtle: var(--fb-accent-subtle);
-  --fb-link: var(--fb-accent-strong);
+  --fb-link: var(--fb-text);
 
   --fb-overlay: rgb(0 0 0 / 40%);
 
@@ -165,6 +165,22 @@
 }
 
 :root[data-mantine-color-scheme='dark'] {
+  --fb-accent: var(--fb-white);
+  --fb-accent-hover: color-mix(in srgb, var(--fb-accent) 85%, var(--fb-black));
+  --fb-accent-contrast: var(--fb-black);
+  --fb-accent-subtle: color-mix(in srgb, var(--fb-accent) 14%, transparent);
+
+  --fb-brand-0: var(--fb-white);
+  --fb-brand-1: var(--fb-dark-0);
+  --fb-brand-2: var(--fb-dark-1);
+  --fb-brand-3: var(--fb-dark-2);
+  --fb-brand-4: var(--fb-dark-0);
+  --fb-brand-5: var(--fb-accent-hover);
+  --fb-brand-6: var(--fb-accent);
+  --fb-brand-7: var(--fb-accent-hover);
+  --fb-brand-8: var(--fb-dark-2);
+  --fb-brand-9: var(--fb-dark-3);
+
   --fb-body: var(--fb-black);
   --fb-surface: var(--fb-black);
   --fb-surface-raised: var(--fb-black);
@@ -178,11 +194,11 @@
   --fb-border: var(--fb-dark-4);
   --fb-border-strong: var(--fb-gray-6);
 
-  --fb-brand: var(--fb-accent-strong);
-  --fb-brand-hover: var(--fb-brand-7);
-  --fb-brand-contrast: var(--fb-white);
+  --fb-brand: var(--fb-accent);
+  --fb-brand-hover: var(--fb-accent-hover);
+  --fb-brand-contrast: var(--fb-accent-contrast);
   --fb-brand-subtle: var(--fb-accent-subtle);
-  --fb-link: var(--fb-accent);
+  --fb-link: var(--fb-text);
 
   --fb-overlay: rgb(91 112 101 / 40%);
 

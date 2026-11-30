@@ -1,0 +1,9 @@
+.mark {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  color: var(--fb-brand-contrast);
+  background-color: var(--fb-accent);
+  border-radius: var(--fb-radius-lg);
+}
