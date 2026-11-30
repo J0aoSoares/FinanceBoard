@@ -1,6 +1,8 @@
 import { Button, Group, Select } from '@mantine/core';
 import { IconFilterOff } from '@tabler/icons-react';
+import { CardSelect } from '../../components/fields/CardSelect';
 import { CategorySelect } from '../../components/fields/CategorySelect';
+import { PaymentMethodSelect } from '../../components/fields/PaymentMethodSelect';
 import { SupplierSelect } from '../../components/fields/SupplierSelect';
 import { useGlobalFilters } from '../../hooks/use-global-filters';
 import { STATUS_LABELS, type EffectiveStatus } from '../../api/types';
@@ -10,7 +12,7 @@ const statusOptions = (Object.keys(STATUS_LABELS) as EffectiveStatus[]).map(
 );
 
 export function BillsFilters() {
-  const { screen, setFilter, clearScreenFilters, hasScreenFilters } =
+  const { global, screen, setFilter, clearScreenFilters, hasScreenFilters } =
     useGlobalFilters();
 
   return (
@@ -36,6 +38,25 @@ export function BillsFilters() {
         data={statusOptions}
         value={screen.status ?? null}
         onChange={(value) => setFilter('status', value)}
+      />
+      <PaymentMethodSelect
+        label="Forma"
+        size="xs"
+        w={190}
+        clearable
+        includeInactive
+        withNotInformed
+        placeholder="Todas"
+        value={screen.paymentMethodId ?? null}
+        onChange={(value) => setFilter('paymentMethodId', value)}
+      />
+      <CardSelect
+        size="xs"
+        w={210}
+        placeholder="Todos os cartões"
+        companyId={global.companyId}
+        value={screen.cardId ?? null}
+        onChange={(value) => setFilter('cardId', value)}
       />
       {hasScreenFilters && (
         <Button

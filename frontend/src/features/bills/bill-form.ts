@@ -3,6 +3,8 @@ import type {
   BillDuplicate,
   BillDuplicateQuery,
   CreateInstallmentsInput,
+  PaymentDetailsInput,
+  PaymentMethodType,
   UpdateBillInput,
 } from '../../api/types';
 import {
@@ -55,6 +57,8 @@ export interface BillFormValues {
   description: string;
   categoryId: string | null;
   companyId: string | null;
+  plannedPaymentMethodId: string | null;
+  hideDigitableLine: boolean;
   issueDate: string | null;
   totalAmount: Money;
   labelPattern: LabelPattern;
@@ -77,6 +81,8 @@ export const emptyBillForm = (companyId?: string): BillFormValues => ({
   description: '',
   categoryId: null,
   companyId: companyId ?? null,
+  plannedPaymentMethodId: null,
+  hideDigitableLine: false,
   issueDate: null,
   totalAmount: '',
   labelPattern: 'numeric',
@@ -90,6 +96,8 @@ export const billToFormValues = (bill: Bill): BillFormValues => ({
   documentNumber: bill.documentNumber ?? '',
   description: bill.description,
   categoryId: bill.categoryId,
+  plannedPaymentMethodId: bill.plannedPaymentMethodId,
+  hideDigitableLine: hidesDigitableLine(bill.plannedPaymentMethod?.type),
   issueDate: apiDate(bill.issueDate),
   labelPattern: 'manual',
   installments: [
@@ -265,8 +273,10 @@ export const billFormValidation = {
         : null;
     },
     amount: positiveAmount,
-    digitableLine: (value: string) =>
-      value.trim() === '' ? null : boletoReferenceError(value),
+    digitableLine: (value: string, values: BillFormValues) =>
+      value.trim() === '' || values.hideDigitableLine
+        ? null
+        : boletoReferenceError(value),
     paymentDate: (
       value: string | null,
       values: BillFormValues,
@@ -301,26 +311,40 @@ function buildFields(values: BillFormValues) {
   };
 }
 
+export const hidesDigitableLine = (
+  type: PaymentMethodType | null | undefined,
+) => Boolean(type) && type !== 'BANK_SLIP';
+
+export const hasPaidInstallment = (
+  values: Pick<BillFormValues, 'installments'>,
+) => values.installments.some((row) => row.paid);
+
 export function buildInstallmentsPayload(
   values: BillFormValues,
+  payment: PaymentDetailsInput | null = null,
 ): CreateInstallmentsInput {
   const { documentNumber, issueDate } = nfFields(values);
   const payload: CreateInstallmentsInput = {
     ...buildFields(values),
     ...(documentNumber ? { documentNumber } : {}),
     ...(issueDate ? { issueDate } : {}),
+    ...(values.plannedPaymentMethodId
+      ? { plannedPaymentMethodId: values.plannedPaymentMethodId }
+      : {}),
     installments: values.installments.map((row) => {
       const installment = {
         label: row.label.trim(),
         dueDate: row.dueDate!,
         amount: row.amount,
       };
-      const line = optionalDigitableLine(row.digitableLine);
+      const line = values.hideDigitableLine
+        ? undefined
+        : optionalDigitableLine(row.digitableLine);
       return {
         ...installment,
         ...(line ? { digitableLine: line } : {}),
         ...(row.paid && row.paymentDate
-          ? { paymentDate: row.paymentDate }
+          ? { paymentDate: row.paymentDate, ...payment }
           : {}),
       };
     }),
@@ -335,9 +359,12 @@ export function buildUpdatePayload(values: BillFormValues): UpdateBillInput {
   return {
     ...buildFields(values),
     ...nfFields(values),
+    plannedPaymentMethodId: values.plannedPaymentMethodId,
     amount: row.amount,
     dueDate: row.dueDate!,
-    digitableLine: optionalDigitableLine(row.digitableLine) ?? null,
+    digitableLine: values.hideDigitableLine
+      ? null
+      : (optionalDigitableLine(row.digitableLine) ?? null),
   };
 }
 

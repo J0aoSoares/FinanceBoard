@@ -1,10 +1,6 @@
-import { Alert, Button, Collapse, Group, Stack, Text } from '@mantine/core';
-import {
-  IconAlertTriangle,
-  IconChevronRight,
-  IconDownload,
-} from '@tabler/icons-react';
-import { useState, type ReactNode } from 'react';
+import { Alert, Button, Group, Stack, Text } from '@mantine/core';
+import { IconAlertTriangle, IconDownload } from '@tabler/icons-react';
+import { type ReactNode } from 'react';
 import { MoneyText } from '../../components/display/MoneyText';
 import tableClasses from '../../components/display/DataTable.module.css';
 import { useWithholdingsReport } from '../../hooks/use-reports';
@@ -18,7 +14,6 @@ import {
   amountOf,
   companyCsvRows,
   invoiceCsvRows,
-  legacyCsvRows,
   projectCsvRows,
 } from '../../lib/withholding-report';
 import {
@@ -266,112 +261,6 @@ function InvoicesTable({ report }: { report: WithholdingReport }) {
   );
 }
 
-function LegacyBlock({
-  report,
-  onExport,
-}: {
-  report: WithholdingReport;
-  onExport: () => void;
-}) {
-  const [expanded, setExpanded] = useState(false);
-  const { bills, totals } = report.legacy;
-
-  return (
-    <div className={classes.legacy}>
-      <Group justify="space-between" align="center" wrap="wrap">
-        <Button
-          variant="subtle"
-          size="xs"
-          color="gray"
-          leftSection={
-            <IconChevronRight
-              size={15}
-              style={{
-                transform: expanded ? 'rotate(90deg)' : 'none',
-                transition: 'transform 150ms',
-              }}
-            />
-          }
-          onClick={() => setExpanded((previous) => !previous)}
-        >
-          Histórico: retenções lançadas em boletos (modelo anterior) ·{' '}
-          {totals.billCount} {totals.billCount === 1 ? 'boleto' : 'boletos'}
-        </Button>
-        {expanded && (
-          <Button
-            size="compact-xs"
-            variant="subtle"
-            color="gray"
-            leftSection={<IconDownload size={13} />}
-            onClick={onExport}
-          >
-            CSV
-          </Button>
-        )}
-      </Group>
-
-      <Collapse expanded={expanded}>
-        <Stack gap="xs" pt="xs">
-          <Text size="xs" c="dimmed">
-            Valores registrados antes de as retenções passarem para as NFs de
-            serviço. Não são retenções sofridas e não entram nos totais acima.
-          </Text>
-          <div className={tableClasses.wrapper}>
-            <table className={`${tableClasses.table} ${classes.dense}`}>
-              <thead>
-                <tr>
-                  <th>NF</th>
-                  <th>Empresa</th>
-                  <th>Fornecedor</th>
-                  <th>Referência</th>
-                  <th className={tableClasses.numeric}>Bruto</th>
-                  <TypeHeaders />
-                  <th className={tableClasses.numeric}>Total retido</th>
-                  <th className={tableClasses.numeric}>Líquido</th>
-                </tr>
-              </thead>
-              <tbody>
-                {bills.map((bill) => (
-                  <tr key={bill.id}>
-                    <td>{bill.documentNumber ?? '—'}</td>
-                    <td>{bill.legalName}</td>
-                    <td>{bill.supplierName}</td>
-                    <td>{formatDate(bill.referenceDate)}</td>
-                    <td className={tableClasses.numeric}>
-                      <MoneyText value={bill.grossAmount} />
-                    </td>
-                    {TAX_TYPES.map((type) => (
-                      <td key={type} className={tableClasses.numeric}>
-                        <Amount value={bill.amountsByType[type]} />
-                      </td>
-                    ))}
-                    <td className={tableClasses.numeric}>
-                      <MoneyText value={bill.withholdingTotal} strong />
-                    </td>
-                    <td className={tableClasses.numeric}>
-                      <MoneyText value={bill.netAmount} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr className={tableClasses.footer}>
-                  <td colSpan={5}>Total do histórico</td>
-                  <TypeCells byType={totals.byType} />
-                  <td className={tableClasses.numeric}>
-                    <MoneyText value={totals.total} strong />
-                  </td>
-                  <td />
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        </Stack>
-      </Collapse>
-    </div>
-  );
-}
-
 export function WithholdingsReportPage() {
   const { filters, periodError } = useReportFilters();
   const { data, isLoading, isError, error, isFetching } =
@@ -383,8 +272,7 @@ export function WithholdingsReportPage() {
     }
   };
 
-  const empty =
-    data && data.invoices.length === 0 && data.legacy.bills.length === 0;
+  const empty = data && data.invoices.length === 0;
 
   return (
     <Stack gap="md">
@@ -435,15 +323,6 @@ export function WithholdingsReportPage() {
                 <InvoicesTable report={data} />
               </Section>
             </>
-          )}
-
-          {data.legacy.bills.length > 0 && (
-            <LegacyBlock
-              report={data}
-              onExport={() =>
-                exportRows('retencoes-historico', legacyCsvRows(data))
-              }
-            />
           )}
 
           {isFetching && (

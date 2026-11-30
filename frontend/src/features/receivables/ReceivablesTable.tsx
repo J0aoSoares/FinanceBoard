@@ -1,5 +1,6 @@
 import { Tooltip } from '@mantine/core';
 import { MoneyText } from '../../components/display/MoneyText';
+import { PaymentMethodLabel } from '../../components/display/PaymentMethodLabel';
 import { StatusBadge } from '../../components/display/StatusBadge';
 import classes from '../../components/display/DataTable.module.css';
 import { useAuth } from '../../auth/use-auth';
@@ -67,6 +68,7 @@ export function ReceivablesTable({
             <th className={classes.numeric}>Bruto</th>
             <th className={classes.numeric}>Retenções</th>
             <th className={classes.numeric}>Líquido</th>
+            <th>Forma</th>
             <th>Situação</th>
             {canWrite && <th className={classes.actions} />}
           </tr>
@@ -93,7 +95,7 @@ export function ReceivablesTable({
                 </td>
               )}
               <td>
-                {receivable.clientName}
+                {receivable.client.name}
                 <span className={classes.secondary}>
                   {receivable.company.legalName}
                 </span>
@@ -128,6 +130,13 @@ export function ReceivablesTable({
                 <MoneyText value={receivable.netAmount} tone="inflow" strong />
               </td>
               <td>
+                <PaymentMethodLabel
+                  paid={receivable.status === 'PAID'}
+                  method={receivable.paymentMethod}
+                  detail={receivable.bank?.name}
+                />
+              </td>
+              <td>
                 <StatusBadge status={receivable.effectiveStatus} />
               </td>
               {canWrite && (
@@ -159,7 +168,7 @@ export function ReceivablesTable({
             <td className={classes.numeric}>
               <MoneyText value={totals.net} tone="inflow" strong />
             </td>
-            <td colSpan={canWrite ? 2 : 1} />
+            <td colSpan={canWrite ? 3 : 2} />
           </tr>
         </tfoot>
       </table>

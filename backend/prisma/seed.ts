@@ -1,5 +1,6 @@
 import {
   ContactRole,
+  PaymentMethodType,
   PaymentStatus,
   PersonType,
   Prisma,
@@ -261,11 +262,33 @@ async function seedBanks() {
   }
 }
 
+const PAYMENT_METHODS: { type: PaymentMethodType; name: string }[] = [
+  { type: PaymentMethodType.BANK_SLIP, name: 'Boleto' },
+  { type: PaymentMethodType.PIX, name: 'PIX' },
+  { type: PaymentMethodType.TRANSFER, name: 'Transferência (TED/DOC)' },
+  { type: PaymentMethodType.CREDIT_CARD, name: 'Cartão de crédito' },
+  { type: PaymentMethodType.DEBIT_CARD, name: 'Cartão de débito' },
+  { type: PaymentMethodType.CASH, name: 'Dinheiro' },
+  { type: PaymentMethodType.AUTO_DEBIT, name: 'Débito automático' },
+  { type: PaymentMethodType.CHECK, name: 'Cheque' },
+];
+
+async function seedPaymentMethods() {
+  for (const [index, method] of PAYMENT_METHODS.entries()) {
+    await prisma.paymentMethod.upsert({
+      where: { type: method.type },
+      update: {},
+      create: { ...method, sortOrder: index + 1 },
+    });
+  }
+}
+
 async function main() {
   const adminEmail = await seedAdminUser();
   console.log(`Usuário ADMIN disponível: ${adminEmail}`);
 
   await seedBanks();
+  await seedPaymentMethods();
 
   const existingBills = await prisma.bill.count();
   if (existingBills > 0) {

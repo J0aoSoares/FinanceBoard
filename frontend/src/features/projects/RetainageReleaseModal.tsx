@@ -1,6 +1,13 @@
-import { Button, Group, Modal, Select, Stack, Text } from '@mantine/core';
+import {
+  Button,
+  Divider,
+  Group,
+  Modal,
+  Select,
+  Stack,
+  Text,
+} from '@mantine/core';
 import { useState } from 'react';
-import { BankSelect } from '../../components/fields/BankSelect';
 import { DateField } from '../../components/fields/DateField';
 import { MoneyInput } from '../../components/fields/MoneyInput';
 import { MoneyText } from '../../components/display/MoneyText';
@@ -8,6 +15,8 @@ import { useCreateRetainageRelease } from '../../hooks/use-project-billings';
 import { todayIsoDate } from '../../lib/date';
 import { compareMoney, isCanonicalMoney } from '../../lib/money';
 import type { ProjectRetainage } from '../../api/types';
+import { PaymentDetailsFields } from '../payments/PaymentDetailsFields';
+import { usePaymentDetails } from '../payments/use-payment-details';
 
 interface RetainageReleaseModalProps {
   projectName: string;
@@ -30,7 +39,7 @@ export function RetainageReleaseModal({
     withBalance.find((company) => company.companyId === id)?.balance ?? null;
   const [amount, setAmount] = useState(balanceOf(companyId) ?? '');
   const [returnDate, setReturnDate] = useState<string | null>(todayIsoDate());
-  const [bankId, setBankId] = useState<string | null>(null);
+  const details = usePaymentDetails();
   const createRelease = useCreateRetainageRelease();
 
   const balance = balanceOf(companyId);
@@ -48,11 +57,7 @@ export function RetainageReleaseModal({
       ? 'Data da devolução não pode ser futura'
       : null;
   const invalid =
-    !companyId ||
-    amount === '' ||
-    Boolean(amountError) ||
-    Boolean(dateError) ||
-    !bankId;
+    !companyId || amount === '' || Boolean(amountError) || Boolean(dateError);
 
   const changeCompany = (next: string | null) => {
     setCompanyId(next);
@@ -60,7 +65,7 @@ export function RetainageReleaseModal({
   };
 
   const submit = () => {
-    if (invalid || !companyId || !returnDate || !bankId) {
+    if (!details.attempt() || invalid || !companyId || !returnDate) {
       return;
     }
     createRelease.mutate(
@@ -69,7 +74,7 @@ export function RetainageReleaseModal({
         companyId,
         amount,
         returnDate,
-        bankId,
+        ...details.build(),
       },
       { onSuccess: () => onClose() },
     );
@@ -124,12 +129,13 @@ export function RetainageReleaseModal({
           onChange={setReturnDate}
           error={dateError}
         />
-        <BankSelect
-          withAsterisk
-          clearable={false}
-          description="Banco em que a devolução foi recebida"
-          value={bankId}
-          onChange={setBankId}
+        <Divider />
+        <PaymentDetailsFields
+          direction="inflow"
+          companyId={companyId}
+          value={details.value}
+          onChange={details.onChange}
+          errors={details.errors}
         />
 
         <Group justify="flex-end" gap="xs">

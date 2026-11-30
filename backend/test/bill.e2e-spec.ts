@@ -10,6 +10,7 @@ import {
   createBaseFixtures,
   dateFromToday,
   installmentsPayload,
+  CASH,
 } from './helpers/fixtures';
 
 const BANK_SLIP_LINE = '00190000090123456789701234567897715510000560000';
@@ -304,7 +305,7 @@ describe('Boletos (/bills)', () => {
 
       const paid = await server()
         .post(`/bills/${created.body.id}/payment`)
-        .send({ paymentDate: '2026-07-08' })
+        .send({ paymentDate: '2026-07-08', ...CASH })
         .expect(200);
 
       expect(paid.body.status).toBe('PAID');
@@ -322,7 +323,7 @@ describe('Boletos (/bills)', () => {
     it('cadastra boleto já pago quando a data de pagamento é enviada', async () => {
       const created = await server()
         .post('/bills')
-        .send(billPayload(fixtures, { paymentDate: '2026-07-08' }))
+        .send(billPayload(fixtures, { paymentDate: '2026-07-08', ...CASH }))
         .expect(201);
 
       expect(created.body.status).toBe('PAID');
@@ -341,11 +342,11 @@ describe('Boletos (/bills)', () => {
       const created = await server().post('/bills').send(billPayload(fixtures));
       await server()
         .post(`/bills/${created.body.id}/payment`)
-        .send({ paymentDate: '2026-07-08' });
+        .send({ paymentDate: '2026-07-08', ...CASH });
 
       const response = await server()
         .post(`/bills/${created.body.id}/payment`)
-        .send({ paymentDate: '2026-07-09' })
+        .send({ paymentDate: '2026-07-09', ...CASH })
         .expect(409);
 
       expect(response.body.message).toBe('Este boleto já está pago');
@@ -371,6 +372,7 @@ describe('Boletos (/bills)', () => {
             documentNumber: undefined,
             issueDate: undefined,
             paymentDate: '2026-07-08',
+            ...CASH,
           }),
         )
         .expect(201);
@@ -676,6 +678,7 @@ describe('Boletos (/bills)', () => {
                 dueDate: '2026-07-10',
                 amount: '500.00',
                 paymentDate: '2026-07-05',
+                ...CASH,
               },
               { label: 'B', dueDate: '2026-08-10', amount: '500.00' },
             ],
@@ -700,7 +703,7 @@ describe('Boletos (/bills)', () => {
 
       const paid = await server()
         .post(`/bills/${created.body[0].id}/payment`)
-        .send({ paymentDate: '2026-07-09' })
+        .send({ paymentDate: '2026-07-09', ...CASH })
         .expect(200);
 
       expect(paid.body.group.paidCount).toBe(1);
@@ -720,7 +723,7 @@ describe('Boletos (/bills)', () => {
 
       await server()
         .post(`/bills/${created.body[1].id}/payment`)
-        .send({ paymentDate: '2026-08-09' });
+        .send({ paymentDate: '2026-08-09', ...CASH });
       const refused = await server()
         .delete(`/bills/installments/${groupId}`)
         .expect(409);
@@ -793,7 +796,7 @@ describe('Boletos (/bills)', () => {
         );
       await server()
         .post(`/bills/${julho.body.id}/payment`)
-        .send({ paymentDate: '2026-08-12' });
+        .send({ paymentDate: '2026-08-12', ...CASH });
     });
 
     const descriptions = (body: { description: string }[]) =>

@@ -8,8 +8,11 @@ import {
 import {
   BaseFixtures,
   createBaseFixtures,
+  PAYMENT_METHOD_IDS,
   dateFromToday,
 } from './helpers/fixtures';
+
+const PIX = PAYMENT_METHOD_IDS.PIX;
 
 type Banks = { itau: string; bb: string; santander: string };
 
@@ -65,6 +68,7 @@ describe('Faturas (/project-billings) e devoluções de caução (/retainage-rel
         companyId: fixtures.companyA,
         amount: '500.00',
         returnDate: '2026-08-10',
+        paymentMethodId: PIX,
         bankId: banks.bb,
         ...overrides,
       });
@@ -141,6 +145,7 @@ describe('Faturas (/project-billings) e devoluções de caução (/retainage-rel
     it('lança fatura antiga já paga', async () => {
       const billing = await createBilling({
         paymentDate: '2026-06-20',
+        paymentMethodId: PIX,
         bankId: banks.itau,
       });
 
@@ -151,34 +156,40 @@ describe('Faturas (/project-billings) e devoluções de caução (/retainage-rel
   });
 
   describe('pagamento e banco', () => {
-    it('recusa data sem banco e banco sem data', async () => {
-      for (const partial of [
-        { paymentDate: '2026-06-20' },
-        { bankId: banks.itau },
-      ]) {
+    it('recusa data sem forma, forma sem data e PIX sem banco', async () => {
+      const cases: [Record<string, unknown>, string][] = [
+        [{ paymentDate: '2026-06-20' }, 'Forma de pagamento é obrigatória'],
+        [
+          { paymentMethodId: PIX, bankId: banks.itau },
+          'Data de pagamento é obrigatória quando a forma de pagamento é informada',
+        ],
+      ];
+      for (const [partial, message] of cases) {
         const response = await server()
           .post('/project-billings')
           .send(payload(partial))
           .expect(400);
-        expect(response.body.message).toBe(
-          'Data de pagamento e banco devem ser informados juntos',
-        );
+        expect(response.body.message).toBe(message);
       }
 
       const billing = await createBilling();
       const withoutBank = await server()
         .post(`/project-billings/${billing.id}/payment`)
-        .send({ paymentDate: '2026-06-20' })
+        .send({ paymentDate: '2026-06-20', paymentMethodId: PIX })
         .expect(400);
-      expect(withoutBank.body.message).toContain(
-        'Banco é obrigatório para registrar o pagamento',
-      );
+      expect(withoutBank.body.message).toBe('Banco é obrigatório para PIX');
     });
 
     it('recusa data de pagamento futura', async () => {
       const created = await server()
         .post('/project-billings')
-        .send(payload({ paymentDate: dateFromToday(1), bankId: banks.itau }))
+        .send(
+          payload({
+            paymentDate: dateFromToday(1),
+            paymentMethodId: PIX,
+            bankId: banks.itau,
+          }),
+        )
         .expect(400);
       expect(created.body.message).toBe(
         'Data de pagamento não pode ser futura',
@@ -187,13 +198,21 @@ describe('Faturas (/project-billings) e devoluções de caução (/retainage-rel
       const billing = await createBilling();
       const paid = await server()
         .post(`/project-billings/${billing.id}/payment`)
-        .send({ paymentDate: dateFromToday(1), bankId: banks.itau })
+        .send({
+          paymentDate: dateFromToday(1),
+          paymentMethodId: PIX,
+          bankId: banks.itau,
+        })
         .expect(400);
       expect(paid.body.message).toBe('Data de pagamento não pode ser futura');
 
       await server()
         .post(`/project-billings/${billing.id}/payment`)
-        .send({ paymentDate: dateFromToday(0), bankId: banks.itau })
+        .send({
+          paymentDate: dateFromToday(0),
+          paymentMethodId: PIX,
+          bankId: banks.itau,
+        })
         .expect(200);
     });
 
@@ -201,7 +220,11 @@ describe('Faturas (/project-billings) e devoluções de caução (/retainage-rel
       const billing = await createBilling();
       const response = await server()
         .post(`/project-billings/${billing.id}/payment`)
-        .send({ paymentDate: '2026-06-20', bankId: 'inexistente' })
+        .send({
+          paymentDate: '2026-06-20',
+          paymentMethodId: PIX,
+          bankId: 'inexistente',
+        })
         .expect(400);
       expect(response.body.message).toBe('Banco informado não existe');
     });
@@ -211,14 +234,22 @@ describe('Faturas (/project-billings) e devoluções de caução (/retainage-rel
 
       const paid = await server()
         .post(`/project-billings/${billing.id}/payment`)
-        .send({ paymentDate: '2026-06-20', bankId: banks.santander })
+        .send({
+          paymentDate: '2026-06-20',
+          paymentMethodId: PIX,
+          bankId: banks.santander,
+        })
         .expect(200);
       expect(paid.body.bankId).toBe(banks.santander);
       expect(paid.body.effectiveStatus).toBe('PAID');
 
       await server()
         .post(`/project-billings/${billing.id}/payment`)
-        .send({ paymentDate: '2026-06-21', bankId: banks.itau })
+        .send({
+          paymentDate: '2026-06-21',
+          paymentMethodId: PIX,
+          bankId: banks.itau,
+        })
         .expect(409);
 
       const reverted = await server()
@@ -236,6 +267,7 @@ describe('Faturas (/project-billings) e devoluções de caução (/retainage-rel
     it('recusa excluir fatura paga e exclui a pendente', async () => {
       const billing = await createBilling({
         paymentDate: '2026-06-20',
+        paymentMethodId: PIX,
         bankId: banks.itau,
       });
 
@@ -255,6 +287,7 @@ describe('Faturas (/project-billings) e devoluções de caução (/retainage-rel
       const billing = await createBilling({
         retainageAmount: '500.00',
         paymentDate: '2026-06-20',
+        paymentMethodId: PIX,
         bankId: banks.itau,
       });
 
@@ -424,6 +457,7 @@ describe('Faturas (/project-billings) e devoluções de caução (/retainage-rel
         number: 'PAGA',
         dueDate: dateFromToday(-10),
         paymentDate: dateFromToday(-1),
+        paymentMethodId: PIX,
         bankId: banks.itau,
       });
       await createBilling({ number: 'VENCIDA', dueDate: dateFromToday(-1) });
@@ -464,6 +498,7 @@ describe('Faturas (/project-billings) e devoluções de caução (/retainage-rel
         retainageAmount: '500.00',
         dueDate: '2026-06-15',
         paymentDate: '2026-07-05',
+        paymentMethodId: PIX,
         bankId: banks.itau,
       });
       await createBilling({
@@ -471,6 +506,7 @@ describe('Faturas (/project-billings) e devoluções de caução (/retainage-rel
         amount: '4000.00',
         dueDate: '2026-07-10',
         paymentDate: '2026-07-12',
+        paymentMethodId: PIX,
         bankId: banks.santander,
       });
       await createBilling({
@@ -482,6 +518,7 @@ describe('Faturas (/project-billings) e devoluções de caução (/retainage-rel
       await release({
         amount: '300.00',
         returnDate: '2026-07-25',
+        paymentMethodId: PIX,
         bankId: banks.itau,
       }).expect(201);
     });
@@ -568,6 +605,7 @@ describe('Faturas (/project-billings) e devoluções de caução (/retainage-rel
         retainageAmount: '500.00',
         dueDate: '2026-06-15',
         paymentDate: '2026-07-05',
+        paymentMethodId: PIX,
         bankId: banks.itau,
       });
       await release({ amount: '500.00', returnDate: '2026-08-10' }).expect(201);
@@ -690,15 +728,18 @@ describe('Faturas (/project-billings) e devoluções de caução (/retainage-rel
             .send({ dueDate: '2026-06-30' }),
         () => viewer.client.delete(`/project-billings/${billing.id}`),
         () =>
-          viewer.client
-            .post(`/project-billings/${billing.id}/payment`)
-            .send({ paymentDate: '2026-06-20', bankId: banks.itau }),
+          viewer.client.post(`/project-billings/${billing.id}/payment`).send({
+            paymentDate: '2026-06-20',
+            paymentMethodId: PIX,
+            bankId: banks.itau,
+          }),
         () =>
           viewer.client.post('/retainage-releases').send({
             projectId: fixtures.projectA,
             companyId: fixtures.companyA,
             amount: '100.00',
             returnDate: '2026-06-20',
+            paymentMethodId: PIX,
             bankId: banks.itau,
           }),
       ];

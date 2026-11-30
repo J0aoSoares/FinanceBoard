@@ -8,6 +8,7 @@ import {
 } from '@mantine/core';
 import { IconFilterOff } from '@tabler/icons-react';
 import { BankSelect } from '../../components/fields/BankSelect';
+import { PaymentMethodSelect } from '../../components/fields/PaymentMethodSelect';
 import { ProjectSelect } from '../../components/fields/ProjectSelect';
 import { useGlobalFilters } from '../../hooks/use-global-filters';
 import {
@@ -25,7 +26,11 @@ const statusOptions = (
 export function ProjectBillingsFilters() {
   const { screen, setFilter, clearScreenFilters } = useGlobalFilters();
   const hasFilters = Boolean(
-    screen.projectId || screen.bankId || screen.status || screen.dateBasis,
+    screen.projectId ||
+    screen.bankId ||
+    screen.paymentMethodId ||
+    screen.status ||
+    screen.dateBasis,
   );
 
   return (
@@ -59,6 +64,17 @@ export function ProjectBillingsFilters() {
         placeholder="Todos os bancos"
         value={screen.bankId ?? null}
         onChange={(value) => setFilter('bankId', value)}
+      />
+      <PaymentMethodSelect
+        label="Forma"
+        size="xs"
+        w={190}
+        clearable
+        includeInactive
+        withNotInformed
+        placeholder="Todas"
+        value={screen.paymentMethodId ?? null}
+        onChange={(value) => setFilter('paymentMethodId', value)}
       />
       <Select
         label="Situação"

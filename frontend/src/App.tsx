@@ -5,6 +5,7 @@ import { AppLayout } from './components/layout/AppLayout';
 import { SettingsLayout } from './components/layout/SettingsLayout';
 import { LoginPage } from './features/auth/LoginPage';
 import { BillsPage } from './features/bills/BillsPage';
+import { CardsPage } from './features/cards/CardsPage';
 import { CategoriesPage } from './features/categories/CategoriesPage';
 import { CompaniesPage } from './features/companies/CompaniesPage';
 import { ClientsPage } from './features/clients/ClientsPage';
@@ -19,6 +20,8 @@ import { ReceivablesPage } from './features/receivables/ReceivablesPage';
 import { ProjectBillingsPage } from './features/project-billings/ProjectBillingsPage';
 import { SuppliersPage } from './features/suppliers/SuppliersPage';
 import { UsersPage } from './features/users/UsersPage';
+import { PaymentMethodsPage } from './features/payment-methods/PaymentMethodsPage';
+import { CardSpendingReportPage } from './features/reports/CardSpendingReportPage';
 
 function RedirectKeepingSearch({ to }: { to: string }) {
   const { search } = useLocation();
@@ -44,6 +47,7 @@ export function App() {
               path="project-results"
               element={<ProjectResultsReportPage />}
             />
+            <Route path="card-spending" element={<CardSpendingReportPage />} />
             <Route
               path="project-costs"
               element={<RedirectKeepingSearch to="/reports/project-results" />}
@@ -59,7 +63,9 @@ export function App() {
           <Route path="/clients/:id" element={<ClientDetailPage />} />
           <Route path="/suppliers" element={<SuppliersPage />} />
           <Route path="/categories" element={<CategoriesPage />} />
+          <Route path="/cards" element={<CardsPage />} />
           <Route element={<RequireAdmin />}>
+            <Route path="/payment-methods" element={<PaymentMethodsPage />} />
             <Route path="/users" element={<UsersPage />} />
           </Route>
         </Route>

@@ -3,6 +3,7 @@ import { modals } from '@mantine/modals';
 import { IconArrowBackUp, IconPlus } from '@tabler/icons-react';
 import { useState } from 'react';
 import { MoneyText } from '../../components/display/MoneyText';
+import { PaymentMethodLabel } from '../../components/display/PaymentMethodLabel';
 import { QueryBoundary } from '../../components/display/QueryBoundary';
 import tableClasses from '../../components/display/DataTable.module.css';
 import { useAuth } from '../../auth/use-auth';
@@ -118,7 +119,7 @@ export function RetainageSection({
                     <tr>
                       <th>Data</th>
                       <th>Empresa</th>
-                      <th>Banco</th>
+                      <th>Forma</th>
                       <th className={tableClasses.numeric}>Valor</th>
                       {canWrite && <th className={tableClasses.actions} />}
                     </tr>
@@ -128,7 +129,13 @@ export function RetainageSection({
                       <tr key={release.id}>
                         <td>{formatDate(release.returnDate)}</td>
                         <td>{release.company.legalName}</td>
-                        <td>{release.bank.name}</td>
+                        <td>
+                          <PaymentMethodLabel
+                            paid
+                            method={release.paymentMethod}
+                            detail={release.bank?.name}
+                          />
+                        </td>
                         <td className={tableClasses.numeric}>
                           <MoneyText value={release.amount} tone="inflow" />
                         </td>

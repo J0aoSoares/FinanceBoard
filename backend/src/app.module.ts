@@ -16,6 +16,9 @@ import { ReceivableModule } from './receivable/receivable.module';
 import { ProjectBillingModule } from './project-billing/project-billing.module';
 import { BankModule } from './bank/bank.module';
 import { ReportModule } from './report/report.module';
+import { PaymentModule } from './payment/payment.module';
+import { PaymentMethodModule } from './payment-method/payment-method.module';
+import { CardModule } from './card/card.module';
 import { validateEnv } from './config/env.validation';
 
 @Module({
@@ -37,6 +40,9 @@ import { validateEnv } from './config/env.validation';
     ProjectBillingModule,
     BankModule,
     ReportModule,
+    PaymentModule,
+    PaymentMethodModule,
+    CardModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

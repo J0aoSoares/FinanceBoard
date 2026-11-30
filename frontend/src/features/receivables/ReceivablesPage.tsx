@@ -1,10 +1,16 @@
 import { Button, Group, Stack, Text } from '@mantine/core';
+import { useState } from 'react';
 import { IconPlus } from '@tabler/icons-react';
 import { QueryBoundary } from '../../components/display/QueryBoundary';
 import { ReceivablesFilters } from './ReceivablesFilters';
 import { ReceivablesTable } from './ReceivablesTable';
 import { useReceivableDialogs } from './use-receivable-dialogs';
-import { useReceivables } from '../../hooks/use-receivables';
+import { AssignPaymentMethodModal } from '../payments/AssignPaymentMethodModal';
+import { PaymentMethodTotalsPanel } from '../payments/PaymentMethodTotalsPanel';
+import {
+  useReceivablePaymentMethodTotals,
+  useReceivables,
+} from '../../hooks/use-receivables';
 import { useGlobalFilters } from '../../hooks/use-global-filters';
 import { useAuth } from '../../auth/use-auth';
 import { formatMonth } from '../../lib/date';
@@ -12,7 +18,8 @@ import type { ReceivableFilters } from '../../api/types';
 
 export function ReceivablesPage() {
   const { global, screen } = useGlobalFilters();
-  const { canWrite } = useAuth();
+  const { canWrite, isAdmin } = useAuth();
+  const [assigning, setAssigning] = useState(false);
   const { openNew, tableHandlers, dialogs } = useReceivableDialogs({
     defaultCompanyId: global.companyId,
   });
@@ -22,11 +29,19 @@ export function ReceivablesPage() {
     month: global.month,
     dateBasis: 'competence',
     projectId: screen.projectId,
-    clientName: screen.clientName,
+    clientId: screen.clientId,
     status: screen.status,
+    paymentMethodId: screen.paymentMethodId,
   };
   const { data, isLoading, isError, error, isFetching } =
     useReceivables(filters);
+  const totals = useReceivablePaymentMethodTotals(filters);
+  const withoutMethod = (data ?? [])
+    .filter(
+      (receivable) =>
+        receivable.status === 'PAID' && !receivable.paymentMethodId,
+    )
+    .map((receivable) => receivable.id);
 
   return (
     <Stack gap="lg" p="lg">
@@ -52,6 +67,16 @@ export function ReceivablesPage() {
       >
         <Stack gap="xs">
           <ReceivablesTable receivables={data ?? []} {...tableHandlers} />
+          <PaymentMethodTotalsPanel
+            title="Líquido por forma de recebimento"
+            tone="inflow"
+            totals={totals.data}
+            onAssign={
+              isAdmin && withoutMethod.length > 0
+                ? () => setAssigning(true)
+                : undefined
+            }
+          />
           {isFetching && (
             <Text size="xs" c="dimmed">
               Atualizando…
@@ -61,6 +86,14 @@ export function ReceivablesPage() {
       </QueryBoundary>
 
       {dialogs}
+      {assigning && (
+        <AssignPaymentMethodModal
+          entity="receivable"
+          ids={withoutMethod}
+          companyId={global.companyId ?? null}
+          onClose={() => setAssigning(false)}
+        />
+      )}
     </Stack>
   );
 }

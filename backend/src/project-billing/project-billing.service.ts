@@ -23,11 +23,21 @@ import {
   assertRetainageCovered,
   isSerializationFailure,
 } from './retainage-balance';
+import {
+  CLEARED_PAYMENT,
+  PaymentDetailsResolver,
+  withoutCardFields,
+} from '../payment/payment-details.resolver';
+import {
+  NO_PAYMENT_METHOD_KEY,
+  paymentMethodTotals,
+} from '../payment/payment-totals';
 
 const projectBillingInclude = {
   company: true,
   project: { include: { client: { select: { id: true, name: true } } } },
   bank: true,
+  paymentMethod: true,
 } satisfies Prisma.ProjectBillingInclude;
 
 type ProjectBillingWithRelations = Prisma.ProjectBillingGetPayload<{
@@ -37,8 +47,6 @@ type ProjectBillingWithRelations = Prisma.ProjectBillingGetPayload<{
 type BankRef = { id: string; name: string; code: string };
 
 const NOT_FOUND = 'Fatura não encontrada';
-const PAYMENT_AND_BANK_TOGETHER =
-  'Data de pagamento e banco devem ser informados juntos';
 const PAID_AMOUNT_LOCKED =
   'Fatura paga não pode ter valor nem caução alterados; estorne o pagamento antes';
 
@@ -50,12 +58,15 @@ export function assertNotFuture(date: string, message: string) {
 
 @Injectable()
 export class ProjectBillingService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly paymentResolver: PaymentDetailsResolver,
+  ) {}
 
   async create(dto: CreateProjectBillingDto) {
     const amount = this.toPositiveDecimal(dto.amount);
     const retainage = this.resolveRetainage(amount, dto);
-    const payment = this.resolvePayment(dto.paymentDate, dto.bankId);
+    const payment = await this.resolvePayment(dto);
 
     try {
       const billing = await this.prisma.projectBilling.create({
@@ -83,6 +94,20 @@ export class ProjectBillingService {
       orderBy: [{ dueDate: 'asc' }, { number: 'asc' }],
     });
     return billings.map((billing) => this.toResponse(billing));
+  }
+
+  async paymentMethodTotals(query: ListProjectBillingsQueryDto) {
+    const billings = await this.prisma.projectBilling.findMany({
+      where: this.listWhere(query),
+      select: { netAmount: true, paymentDate: true, paymentMethod: true },
+    });
+    return paymentMethodTotals(
+      billings.map((billing) => ({
+        amount: billing.netAmount,
+        paid: billing.paymentDate !== null,
+        paymentMethod: billing.paymentMethod,
+      })),
+    );
   }
 
   async summary(query: ListProjectBillingsQueryDto) {
@@ -130,6 +155,9 @@ export class ProjectBillingService {
       }
     }
     for (const release of releases) {
+      if (!release.bank) {
+        continue;
+      }
       const entry = bankEntry(release.bank);
       entry.releases = entry.releases.plus(release.amount);
     }
@@ -261,11 +289,18 @@ export class ProjectBillingService {
       throw new ConflictException('Esta fatura já está paga');
     }
     assertNotFuture(dto.paymentDate, 'Data de pagamento não pode ser futura');
+    const payment = await this.paymentResolver.resolve(dto, {
+      companyId: existing.companyId,
+      direction: 'inflow',
+    });
 
     try {
       const billing = await this.prisma.projectBilling.update({
         where: { id },
-        data: { paymentDate: new Date(dto.paymentDate), bankId: dto.bankId },
+        data: {
+          paymentDate: new Date(dto.paymentDate),
+          ...withoutCardFields(payment),
+        },
         include: projectBillingInclude,
       });
       return this.toResponse(billing);
@@ -289,7 +324,7 @@ export class ProjectBillingService {
 
     const billing = await this.prisma.projectBilling.update({
       where: { id },
-      data: { paymentDate: null, bankId: null },
+      data: { paymentDate: null, ...CLEARED_PAYMENT },
       include: projectBillingInclude,
     });
     return this.toResponse(billing);
@@ -307,6 +342,13 @@ export class ProjectBillingService {
     }
     if (query.bankId) {
       filters.push({ bankId: query.bankId });
+    }
+    if (query.paymentMethodId) {
+      filters.push(
+        query.paymentMethodId === NO_PAYMENT_METHOD_KEY
+          ? { paymentDate: { not: null }, paymentMethodId: null }
+          : { paymentMethodId: query.paymentMethodId },
+      );
     }
     if (query.status === BillStatusFilter.PAID) {
       filters.push({ paymentDate: { not: null } });
@@ -387,15 +429,20 @@ export class ProjectBillingService {
     };
   }
 
-  private resolvePayment(paymentDate?: string, bankId?: string) {
-    if (!paymentDate && !bankId) {
-      return { paymentDate: null, bankId: null };
+  private async resolvePayment(dto: CreateProjectBillingDto) {
+    const payment = await this.paymentResolver.resolveOptional(
+      dto.paymentDate,
+      dto,
+      { companyId: dto.companyId, direction: 'inflow' },
+    );
+    if (!dto.paymentDate || !payment) {
+      return { paymentDate: null, ...CLEARED_PAYMENT };
     }
-    if (!paymentDate || !bankId) {
-      throw new BadRequestException(PAYMENT_AND_BANK_TOGETHER);
-    }
-    assertNotFuture(paymentDate, 'Data de pagamento não pode ser futura');
-    return { paymentDate: new Date(paymentDate), bankId };
+    assertNotFuture(dto.paymentDate, 'Data de pagamento não pode ser futura');
+    return {
+      paymentDate: new Date(dto.paymentDate),
+      ...withoutCardFields(payment),
+    };
   }
 
   private toPositiveDecimal(value: string) {

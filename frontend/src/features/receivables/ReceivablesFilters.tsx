@@ -2,7 +2,8 @@ import { Button, Group, Select } from '@mantine/core';
 import { IconFilterOff } from '@tabler/icons-react';
 import { ProjectSelect } from '../../components/fields/ProjectSelect';
 import { useGlobalFilters } from '../../hooks/use-global-filters';
-import { useClientNames } from '../../hooks/use-receivables';
+import { ClientSelect } from '../../components/fields/ClientSelect';
+import { PaymentMethodSelect } from '../../components/fields/PaymentMethodSelect';
 import { STATUS_LABELS, type EffectiveStatus } from '../../api/types';
 
 const statusOptions = (Object.keys(STATUS_LABELS) as EffectiveStatus[]).map(
@@ -10,10 +11,12 @@ const statusOptions = (Object.keys(STATUS_LABELS) as EffectiveStatus[]).map(
 );
 
 export function ReceivablesFilters() {
-  const { global, screen, setFilter, clearScreenFilters } = useGlobalFilters();
-  const clientNames = useClientNames(global.companyId);
+  const { screen, setFilter, clearScreenFilters } = useGlobalFilters();
   const hasFilters = Boolean(
-    screen.projectId || screen.clientName || screen.status,
+    screen.projectId ||
+    screen.clientId ||
+    screen.paymentMethodId ||
+    screen.status,
   );
 
   return (
@@ -25,17 +28,13 @@ export function ReceivablesFilters() {
         value={screen.projectId ?? null}
         onChange={(value) => setFilter('projectId', value)}
       />
-      <Select
+      <ClientSelect
         label="Tomador"
         size="xs"
         w={220}
-        searchable
-        clearable
         placeholder="Todos os tomadores"
-        nothingFoundMessage="Nenhum tomador"
-        data={clientNames.data ?? []}
-        value={screen.clientName ?? null}
-        onChange={(value) => setFilter('clientName', value)}
+        value={screen.clientId ?? null}
+        onChange={(value) => setFilter('clientId', value)}
       />
       <Select
         label="Situação"
@@ -46,6 +45,17 @@ export function ReceivablesFilters() {
         data={statusOptions}
         value={screen.status ?? null}
         onChange={(value) => setFilter('status', value)}
+      />
+      <PaymentMethodSelect
+        label="Forma"
+        size="xs"
+        w={190}
+        clearable
+        includeInactive
+        withNotInformed
+        placeholder="Todas"
+        value={screen.paymentMethodId ?? null}
+        onChange={(value) => setFilter('paymentMethodId', value)}
       />
       {hasFilters && (
         <Button

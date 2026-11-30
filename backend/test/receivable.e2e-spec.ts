@@ -9,6 +9,7 @@ import {
   createBaseFixtures,
   dateFromToday,
   receivablePayload,
+  CASH,
 } from './helpers/fixtures';
 
 describe('Contas a receber: NFs de serviço (/receivables)', () => {
@@ -249,7 +250,7 @@ describe('Contas a receber: NFs de serviço (/receivables)', () => {
 
       const received = await server()
         .post(`/receivables/${created.body.id}/receipt`)
-        .send({ receiptDate: '2026-07-02' })
+        .send({ receiptDate: '2026-07-02', ...CASH })
         .expect(200);
 
       expect(received.body.status).toBe('PAID');
@@ -270,11 +271,11 @@ describe('Contas a receber: NFs de serviço (/receivables)', () => {
         .send(receivablePayload(fixtures));
       await server()
         .post(`/receivables/${created.body.id}/receipt`)
-        .send({ receiptDate: '2026-07-02' });
+        .send({ receiptDate: '2026-07-02', ...CASH });
 
       await server()
         .post(`/receivables/${created.body.id}/receipt`)
-        .send({ receiptDate: '2026-07-03' })
+        .send({ receiptDate: '2026-07-03', ...CASH })
         .expect(409);
     });
   });
@@ -314,7 +315,7 @@ describe('Contas a receber: NFs de serviço (/receivables)', () => {
 
       await server()
         .post(`/receivables/${created.body.id}/receipt`)
-        .send({ receiptDate: '2026-07-02' });
+        .send({ receiptDate: '2026-07-02', ...CASH });
       const paid = await server()
         .patch(`/receivables/${created.body.id}`)
         .send({ description: 'Editada' })
@@ -381,7 +382,7 @@ describe('Contas a receber: NFs de serviço (/receivables)', () => {
         );
       await server()
         .post(`/receivables/${created.body.id}/receipt`)
-        .send({ receiptDate: '2026-07-02' });
+        .send({ receiptDate: '2026-07-02', ...CASH });
     });
 
     it('filtra por mês nos dois regimes', async () => {
@@ -480,7 +481,7 @@ describe('Contas a receber: NFs de serviço (/receivables)', () => {
         .expect(201);
       await server()
         .post(`/receivables/${first.body.id}/receipt`)
-        .send({ receiptDate: '2026-07-02' })
+        .send({ receiptDate: '2026-07-02', ...CASH })
         .expect(200);
 
       const response = await server()

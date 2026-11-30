@@ -2,6 +2,8 @@ import { Tabs } from '@mantine/core';
 import {
   IconBuildingCommunity,
   IconBuildingSkyscraper,
+  IconCreditCard,
+  IconWallet,
   IconTags,
   IconTruck,
   IconUserCircle,
@@ -19,16 +21,24 @@ const baseTabs = [
   { value: '/projects', label: 'Obras', icon: IconBuildingCommunity },
   { value: '/suppliers', label: 'Fornecedores', icon: IconTruck },
   { value: '/categories', label: 'Categorias', icon: IconTags },
+  { value: '/cards', label: 'Cartões', icon: IconCreditCard },
 ];
 
-const usersTab = { value: '/users', label: 'Usuários', icon: IconUsers };
+const adminTabs = [
+  {
+    value: '/payment-methods',
+    label: 'Formas de pagamento',
+    icon: IconWallet,
+  },
+  { value: '/users', label: 'Usuários', icon: IconUsers },
+];
 
 export function SettingsTabs() {
   const location = useLocation();
   const { globalSearch } = useGlobalFilters();
   const { isAdmin } = useAuth();
 
-  const tabs = isAdmin ? [...baseTabs, usersTab] : baseTabs;
+  const tabs = isAdmin ? [...baseTabs, ...adminTabs] : baseTabs;
 
   const active =
     tabs.find((tab) => location.pathname.startsWith(tab.value))?.value ??

@@ -6,6 +6,8 @@ import type {
   BillFilters,
   CreateBillInput,
   CreateInstallmentsInput,
+  PaymentDetailsInput,
+  PaymentMethodTotals,
   UpdateBillInput,
 } from './types';
 
@@ -30,10 +32,19 @@ export const updateBill = (id: string, input: UpdateBillInput) =>
 export const deleteBill = (id: string) =>
   request<null>(`/bills/${id}`, { method: 'DELETE' });
 
-export const payBill = (id: string, paymentDate: string) =>
+export const getBillPaymentMethodTotals = (filters: BillFilters) =>
+  request<PaymentMethodTotals>('/bills/payment-method-totals', {
+    params: { ...filters },
+  });
+
+export const payBill = (
+  id: string,
+  paymentDate: string,
+  details: PaymentDetailsInput,
+) =>
   request<Bill>(`/bills/${id}/payment`, {
     method: 'POST',
-    body: { paymentDate },
+    body: { paymentDate, ...details },
   });
 
 export const reversePayment = (id: string) =>

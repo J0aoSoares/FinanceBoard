@@ -1,5 +1,5 @@
-import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { PaymentMethod, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CashflowRegime } from '../bill/dto/list-bills-query.dto';
 import { billEffectiveDate, billPeriodWhere } from '../common/bill-period.util';
@@ -17,7 +17,8 @@ import {
   projectBillingPeriodWhere,
   retainageReleaseWithinWhere,
 } from '../common/project-billing-period.util';
-import { ReportPeriodQueryDto } from './dto/report-period-query.dto';
+import { CashflowGroupBy, CashflowQueryDto } from './dto/cashflow-query.dto';
+import { NO_PAYMENT_METHOD_KEY } from '../payment/payment-totals';
 
 type MonthBucket = {
   inflow: Prisma.Decimal;
@@ -28,15 +29,66 @@ type MonthBucket = {
   retainageReleases: Prisma.Decimal;
 };
 
+type MethodBucket = {
+  key: string;
+  label: string;
+  type: PaymentMethod['type'] | null;
+  sortOrder: number;
+  inflow: Prisma.Decimal;
+  outflow: Prisma.Decimal;
+};
+
+class PaymentMethodBuckets {
+  private readonly buckets = new Map<string, MethodBucket>();
+
+  add(
+    method: PaymentMethod | null,
+    amount: Prisma.Decimal,
+    direction: 'inflow' | 'outflow',
+  ) {
+    const key = method?.id ?? NO_PAYMENT_METHOD_KEY;
+    const bucket = this.buckets.get(key) ?? {
+      key,
+      label: method?.name ?? 'Não informada',
+      type: method?.type ?? null,
+      sortOrder: method?.sortOrder ?? Number.MAX_SAFE_INTEGER,
+      inflow: new Prisma.Decimal(0),
+      outflow: new Prisma.Decimal(0),
+    };
+    bucket[direction] = bucket[direction].plus(amount);
+    this.buckets.set(key, bucket);
+  }
+
+  rows() {
+    return [...this.buckets.values()]
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((bucket) => ({
+        key: bucket.key,
+        label: bucket.label,
+        type: bucket.type,
+        inflow: bucket.inflow.toFixed(2),
+        outflow: bucket.outflow.toFixed(2),
+        balance: bucket.inflow.minus(bucket.outflow).toFixed(2),
+      }));
+  }
+}
+
 @Injectable()
 export class CashflowService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async build(query: ReportPeriodQueryDto) {
+  async build(query: CashflowQueryDto) {
     const months = resolveReportMonths(query.from, query.to);
     const start = monthRange(query.from).start;
     const end = monthRange(query.to).end;
     const regime = query.regime ?? CashflowRegime.ACCRUAL;
+    const groupByMethod = query.groupBy === CashflowGroupBy.PAYMENT_METHOD;
+    if (groupByMethod && regime !== CashflowRegime.CASH) {
+      throw new BadRequestException(
+        'Agrupamento por forma de pagamento só está disponível no regime de caixa',
+      );
+    }
+    const methods = new PaymentMethodBuckets();
 
     const buckets = new Map<string, MonthBucket>(
       months.map((month) => [month, this.emptyBucket()]),
@@ -55,6 +107,7 @@ export class CashflowService {
         issueDate: true,
         dueDate: true,
         paymentDate: true,
+        paymentMethod: true,
       },
     });
 
@@ -63,6 +116,7 @@ export class CashflowService {
       const bucket = date && buckets.get(monthKey(date));
       if (bucket) {
         bucket.outflow = bucket.outflow.plus(bill.amount);
+        methods.add(bill.paymentMethod, bill.amount, 'outflow');
       }
     }
 
@@ -79,6 +133,7 @@ export class CashflowService {
         netAmount: true,
         competence: true,
         receiptDate: true,
+        paymentMethod: true,
       },
     });
 
@@ -89,6 +144,7 @@ export class CashflowService {
         continue;
       }
       bucket.inflow = bucket.inflow.plus(receivable.netAmount);
+      methods.add(receivable.paymentMethod, receivable.netAmount, 'inflow');
       bucket.inflowGross = bucket.inflowGross.plus(receivable.grossAmount);
       bucket.inflowWithholdings = bucket.inflowWithholdings.plus(
         receivable.grossAmount.minus(receivable.netAmount),
@@ -104,11 +160,16 @@ export class CashflowService {
         where: {
           AND: [projectBillingPeriodWhere(start, end, regime), ...scope],
         },
-        select: { netAmount: true, dueDate: true, paymentDate: true },
+        select: {
+          netAmount: true,
+          dueDate: true,
+          paymentDate: true,
+          paymentMethod: true,
+        },
       }),
       this.prisma.retainageRelease.findMany({
         where: { AND: [retainageReleaseWithinWhere(start, end), ...scope] },
-        select: { amount: true, returnDate: true },
+        select: { amount: true, returnDate: true, paymentMethod: true },
       }),
     ]);
 
@@ -117,6 +178,7 @@ export class CashflowService {
       const bucket = date && buckets.get(monthKey(date));
       if (bucket) {
         bucket.inflow = bucket.inflow.plus(billing.netAmount);
+        methods.add(billing.paymentMethod, billing.netAmount, 'inflow');
         bucket.inflowGross = bucket.inflowGross.plus(billing.netAmount);
         bucket.projectBillings = bucket.projectBillings.plus(billing.netAmount);
       }
@@ -125,6 +187,7 @@ export class CashflowService {
       const bucket = buckets.get(monthKey(release.returnDate));
       if (bucket) {
         bucket.inflow = bucket.inflow.plus(release.amount);
+        methods.add(release.paymentMethod, release.amount, 'inflow');
         bucket.inflowGross = bucket.inflowGross.plus(release.amount);
         bucket.retainageReleases = bucket.retainageReleases.plus(
           release.amount,
@@ -189,6 +252,7 @@ export class CashflowService {
           retainageReleases: totals.retainageReleases.toFixed(2),
         },
       },
+      byPaymentMethod: groupByMethod ? methods.rows() : null,
     };
   }
 

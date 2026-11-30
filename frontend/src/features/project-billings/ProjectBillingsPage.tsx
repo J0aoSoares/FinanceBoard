@@ -1,9 +1,11 @@
 import { Button, Group, Stack, Text } from '@mantine/core';
 import { IconDownload, IconPlus } from '@tabler/icons-react';
+import { useState } from 'react';
 import { QueryBoundary } from '../../components/display/QueryBoundary';
 import { useAuth } from '../../auth/use-auth';
 import { useGlobalFilters } from '../../hooks/use-global-filters';
 import {
+  useProjectBillingPaymentMethodTotals,
   useProjectBillings,
   useProjectBillingTotals,
 } from '../../hooks/use-project-billings';
@@ -13,12 +15,16 @@ import type { ProjectBillingFilters } from '../../api/types';
 import { ProjectBillingsFilters } from './ProjectBillingsFilters';
 import { ProjectBillingsTable } from './ProjectBillingsTable';
 import { ProjectBillingTotalsPanel } from './ProjectBillingTotalsPanel';
+import { BankTotalsSection } from './BankTotalsSection';
+import { AssignPaymentMethodModal } from '../payments/AssignPaymentMethodModal';
+import { PaymentMethodTotalsPanel } from '../payments/PaymentMethodTotalsPanel';
 import { projectBillingsCsvRows } from './project-billing-form';
 import { useProjectBillingDialogs } from './use-project-billing-dialogs';
 
 export function ProjectBillingsPage() {
   const { global, screen } = useGlobalFilters();
-  const { canWrite } = useAuth();
+  const { canWrite, isAdmin } = useAuth();
+  const [assigning, setAssigning] = useState(false);
   const { openNew, tableHandlers, dialogs } = useProjectBillingDialogs({
     defaultCompanyId: global.companyId,
   });
@@ -31,9 +37,14 @@ export function ProjectBillingsPage() {
     projectId: screen.projectId,
     bankId: screen.bankId,
     status: screen.status,
+    paymentMethodId: screen.paymentMethodId,
   };
   const billings = useProjectBillings(filters);
   const totals = useProjectBillingTotals(filters);
+  const methodTotals = useProjectBillingPaymentMethodTotals(filters);
+  const withoutMethod = (billings.data ?? [])
+    .filter((billing) => billing.paymentDate && !billing.paymentMethodId)
+    .map((billing) => billing.id);
 
   const exportCsv = () =>
     downloadCsv(
@@ -79,6 +90,16 @@ export function ProjectBillingsPage() {
             billings={billings.data ?? []}
             {...tableHandlers}
           />
+          <PaymentMethodTotalsPanel
+            title="Líquido por forma de recebimento"
+            tone="inflow"
+            totals={methodTotals.data}
+            onAssign={
+              isAdmin && withoutMethod.length > 0
+                ? () => setAssigning(true)
+                : undefined
+            }
+          />
           {billings.isFetching && (
             <Text size="xs" c="dimmed">
               Atualizando…
@@ -93,15 +114,24 @@ export function ProjectBillingsPage() {
         error={totals.error}
         errorTitle="Não foi possível carregar os totais do período"
       >
-        {totals.data && (
-          <ProjectBillingTotalsPanel
-            totals={totals.data}
-            dateBasis={dateBasis}
-          />
-        )}
+        {totals.data && <ProjectBillingTotalsPanel totals={totals.data} />}
       </QueryBoundary>
 
+      <BankTotalsSection
+        month={global.month}
+        companyId={global.companyId}
+        projectId={screen.projectId}
+      />
+
       {dialogs}
+      {assigning && (
+        <AssignPaymentMethodModal
+          entity="projectBilling"
+          ids={withoutMethod}
+          companyId={global.companyId ?? null}
+          onClose={() => setAssigning(false)}
+        />
+      )}
     </Stack>
   );
 }

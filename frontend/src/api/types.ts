@@ -6,6 +6,122 @@ export type ProjectStatus = 'ACTIVE' | 'CLOSED';
 export type Regime = 'accrual' | 'cash';
 export type TaxType = 'INSS' | 'ISS' | 'IRRF' | 'PIS_COFINS_CSLL';
 
+export type PaymentMethodType =
+  | 'BANK_SLIP'
+  | 'PIX'
+  | 'TRANSFER'
+  | 'CREDIT_CARD'
+  | 'DEBIT_CARD'
+  | 'CASH'
+  | 'AUTO_DEBIT'
+  | 'CHECK';
+
+export type CardType = 'CREDIT' | 'DEBIT';
+
+export type CardBrand =
+  'VISA' | 'MASTERCARD' | 'ELO' | 'AMEX' | 'HIPERCARD' | 'OTHER';
+
+export const CARD_TYPE_LABELS: Record<CardType, string> = {
+  CREDIT: 'Crédito',
+  DEBIT: 'Débito',
+};
+
+export const CARD_BRAND_LABELS: Record<CardBrand, string> = {
+  VISA: 'Visa',
+  MASTERCARD: 'Mastercard',
+  ELO: 'Elo',
+  AMEX: 'American Express',
+  HIPERCARD: 'Hipercard',
+  OTHER: 'Outra',
+};
+
+export interface PaymentMethod {
+  id: string;
+  name: string;
+  type: PaymentMethodType;
+  isActive: boolean;
+  sortOrder: number;
+}
+
+export interface UpdatePaymentMethodInput {
+  name?: string;
+  isActive?: boolean;
+}
+
+export interface Card {
+  id: string;
+  nickname: string;
+  brand: CardBrand;
+  lastFourDigits: string;
+  type: CardType;
+  isActive: boolean;
+  companyId: string;
+  issuerBankId: string;
+  company: { id: string; legalName: string };
+  issuerBank: Bank;
+  paymentCount?: number;
+}
+
+export interface CardInput {
+  nickname: string;
+  brand: CardBrand;
+  lastFourDigits: string;
+  type: CardType;
+  issuerBankId: string;
+  companyId: string;
+  isActive?: boolean;
+}
+
+export interface CardFilters {
+  companyId?: string;
+  type?: CardType;
+  activeOnly?: boolean;
+}
+
+export interface PaymentDetailsInput {
+  paymentMethodId: string;
+  bankId?: string;
+  cardId?: string;
+  cardInstallments?: number;
+  checkNumber?: string;
+  paymentNote?: string;
+}
+
+export interface PaymentFields {
+  paymentMethodId: string | null;
+  paymentMethod: PaymentMethod | null;
+  bankId: string | null;
+  bank: Bank | null;
+  checkNumber: string | null;
+  paymentNote: string | null;
+}
+
+export interface PaymentMethodTotalGroup {
+  key: string;
+  label: string;
+  type: PaymentMethodType | null;
+  total: Money;
+  count: number;
+}
+
+export interface PaymentMethodTotals {
+  total: Money;
+  count: number;
+  groups: PaymentMethodTotalGroup[];
+}
+
+export interface PaymentMethodFilters {
+  paymentMethodId?: string;
+}
+
+export type PaymentEntity =
+  'bill' | 'receivable' | 'projectBilling' | 'retainageRelease';
+
+export interface AssignPaymentMethodInput extends PaymentDetailsInput {
+  entity: PaymentEntity;
+  ids: string[];
+}
+
 export interface Company {
   id: string;
   legalName: string;
@@ -162,7 +278,7 @@ export interface BillGroupSummary {
   totalAmount: Money;
 }
 
-export interface Bill {
+export interface Bill extends PaymentFields {
   id: string;
   documentNumber: string | null;
   description: string;
@@ -185,6 +301,11 @@ export interface Bill {
   category: Category;
   supplier: Supplier;
   effectiveStatus: EffectiveStatus;
+  plannedPaymentMethodId: string | null;
+  plannedPaymentMethod: PaymentMethod | null;
+  cardId: string | null;
+  card: Card | null;
+  cardInstallments: number | null;
 }
 
 export interface BillFieldsInput {
@@ -195,9 +316,11 @@ export interface BillFieldsInput {
   projectId?: string;
   categoryId: string;
   supplierId: string;
+  plannedPaymentMethodId?: string | null;
 }
 
-export interface CreateBillInput extends BillFieldsInput {
+export interface CreateBillInput
+  extends BillFieldsInput, Partial<PaymentDetailsInput> {
   amount: Money;
   dueDate: string;
   digitableLine?: string;
@@ -210,6 +333,7 @@ export type UpdateBillInput = Partial<
     | 'projectId'
     | 'digitableLine'
     | 'paymentDate'
+    | keyof PaymentDetailsInput
     | 'documentNumber'
     | 'issueDate'
   >
@@ -220,7 +344,7 @@ export type UpdateBillInput = Partial<
   digitableLine?: string | null;
 };
 
-export interface InstallmentInput {
+export interface InstallmentInput extends Partial<PaymentDetailsInput> {
   label: string;
   dueDate: string;
   amount: Money;
@@ -251,7 +375,8 @@ export interface BillDuplicateQuery {
   excludeBillId?: string;
 }
 
-export interface BillFilters {
+export interface BillFilters extends PaymentMethodFilters {
+  cardId?: string;
   companyId?: string;
   projectId?: string;
   categoryId?: string;
@@ -331,7 +456,7 @@ export interface ReceivableWithholding {
   amount: Money;
 }
 
-export interface Receivable {
+export interface Receivable extends PaymentFields {
   id: string;
   number: string | null;
   description: string;
@@ -375,7 +500,7 @@ export type UpdateReceivableInput = Partial<CreateReceivableInput>;
 
 export type ReceivableDateBasis = 'competence' | 'issue' | 'receipt';
 
-export interface ReceivableFilters {
+export interface ReceivableFilters extends PaymentMethodFilters {
   companyId?: string;
   projectId?: string;
   clientId?: string;
@@ -429,9 +554,89 @@ export interface CashflowTotals {
   balance: Money;
 }
 
+export interface CashflowMethodRow {
+  key: string;
+  label: string;
+  type: PaymentMethodType | null;
+  inflow: Money;
+  outflow: Money;
+  balance: Money;
+}
+
 export interface CashflowReport extends ReportEcho {
   months: CashflowMonth[];
   totals: CashflowTotals;
+  byPaymentMethod: CashflowMethodRow[] | null;
+}
+
+export interface CashflowFilters extends ReportPeriodFilters {
+  groupBy?: 'paymentMethod';
+}
+
+export interface CardSpendingFilters {
+  from: string;
+  to: string;
+  companyId?: string;
+  cardId?: string;
+}
+
+export interface CardSpendingEntry {
+  id: string;
+  description: string;
+  documentNumber: string | null;
+  installmentLabel: string | null;
+  supplierName: string;
+  projectName: string | null;
+  amount: Money;
+  paymentDate: string;
+  cardInstallments: number | null;
+  paymentNote: string | null;
+}
+
+export interface CardSpendingMonth {
+  month: string;
+  total: Money;
+  count: number;
+  entries: CardSpendingEntry[];
+}
+
+export interface CardSpendingRow {
+  card: Omit<Card, 'companyId' | 'issuerBankId' | 'paymentCount'>;
+  total: Money;
+  count: number;
+  months: CardSpendingMonth[];
+}
+
+export interface CardSpendingReport {
+  from: string;
+  to: string;
+  total: Money;
+  count: number;
+  cards: CardSpendingRow[];
+}
+
+export interface BankTotalsFilters {
+  from?: string;
+  to?: string;
+  companyId?: string;
+  projectId?: string;
+}
+
+export interface BankTotalRow {
+  bankId: string;
+  bankName: string;
+  bankCode: string;
+  receivables: Money;
+  projectBillings: Money;
+  retainageReleases: Money;
+  inflow: Money;
+  outflow: Money;
+  balance: Money;
+}
+
+export interface BankTotalsReport {
+  banks: BankTotalRow[];
+  totals: { inflow: Money; outflow: Money; balance: Money };
 }
 
 export interface WithholdingByType {
@@ -618,7 +823,7 @@ export const PROJECT_BILLING_STATUS_LABELS: Record<EffectiveStatus, string> = {
 
 export type ProjectBillingDateBasis = 'due' | 'payment';
 
-export interface ProjectBilling {
+export interface ProjectBilling extends PaymentFields {
   id: string;
   number: string;
   amount: Money;
@@ -629,10 +834,8 @@ export interface ProjectBilling {
   paymentDate: string | null;
   companyId: string;
   projectId: string;
-  bankId: string | null;
   company: Company;
   project: Project;
-  bank: Bank | null;
   effectiveStatus: EffectiveStatus;
 }
 
@@ -645,14 +848,20 @@ export interface CreateProjectBillingInput {
   retainagePercent?: string;
   dueDate: string;
   paymentDate?: string;
+  paymentMethodId?: string;
   bankId?: string;
+  checkNumber?: string;
+  paymentNote?: string;
 }
 
 export type UpdateProjectBillingInput = Partial<
-  Omit<CreateProjectBillingInput, 'paymentDate' | 'bankId'>
+  Omit<
+    CreateProjectBillingInput,
+    'paymentDate' | 'paymentMethodId' | 'bankId' | 'checkNumber' | 'paymentNote'
+  >
 >;
 
-export interface ProjectBillingFilters {
+export interface ProjectBillingFilters extends PaymentMethodFilters {
   companyId?: string;
   projectId?: string;
   bankId?: string;
@@ -684,15 +893,13 @@ export interface ProjectBillingTotals {
   receivedByBank: ProjectBillingBankTotal[];
 }
 
-export interface RetainageRelease {
+export interface RetainageRelease extends PaymentFields {
   id: string;
   amount: Money;
   returnDate: string;
   projectId: string;
   companyId: string;
-  bankId: string;
   company: Company;
-  bank: Bank;
 }
 
 export interface CompanyRetainage {
@@ -712,10 +919,9 @@ export interface ProjectRetainage {
   releases: RetainageRelease[];
 }
 
-export interface CreateRetainageReleaseInput {
+export interface CreateRetainageReleaseInput extends PaymentDetailsInput {
   projectId: string;
   companyId: string;
   amount: Money;
   returnDate: string;
-  bankId: string;
 }

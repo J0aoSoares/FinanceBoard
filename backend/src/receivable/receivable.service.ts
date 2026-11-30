@@ -21,12 +21,23 @@ import {
 } from './dto/list-receivables-query.dto';
 import { ReceiveReceivableDto } from './dto/receive-receivable.dto';
 import { UpdateReceivableDto } from './dto/update-receivable.dto';
+import {
+  CLEARED_PAYMENT,
+  PaymentDetailsResolver,
+  withoutCardFields,
+} from '../payment/payment-details.resolver';
+import {
+  NO_PAYMENT_METHOD_KEY,
+  paymentMethodTotals,
+} from '../payment/payment-totals';
 
 const receivableInclude = {
   company: true,
   project: { include: { client: { select: { id: true, name: true } } } },
   client: { select: { id: true, name: true, document: true } },
   withholdings: { orderBy: { type: 'asc' } },
+  paymentMethod: true,
+  bank: true,
 } satisfies Prisma.ReceivableInclude;
 
 type ReceivableWithRelations = Prisma.ReceivableGetPayload<{
@@ -37,7 +48,10 @@ const NOT_FOUND = 'NF de serviço não encontrada';
 
 @Injectable()
 export class ReceivableService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly paymentResolver: PaymentDetailsResolver,
+  ) {}
 
   async create(dto: CreateReceivableDto) {
     const withholdings = dto.withholdings ?? [];
@@ -72,6 +86,31 @@ export class ReceivableService {
   }
 
   async findAll(query: ListReceivablesQueryDto) {
+    const receivables = await this.prisma.receivable.findMany({
+      where: this.listWhere(query),
+      include: receivableInclude,
+      orderBy: [{ dueDate: 'asc' }, { number: 'asc' }],
+    });
+    return receivables.map((receivable) => this.toResponse(receivable));
+  }
+
+  async paymentMethodTotals(query: ListReceivablesQueryDto) {
+    const receivables = await this.prisma.receivable.findMany({
+      where: this.listWhere(query),
+      select: { netAmount: true, status: true, paymentMethod: true },
+    });
+    return paymentMethodTotals(
+      receivables.map((receivable) => ({
+        amount: receivable.netAmount,
+        paid: receivable.status === PaymentStatus.PAID,
+        paymentMethod: receivable.paymentMethod,
+      })),
+    );
+  }
+
+  private listWhere(
+    query: ListReceivablesQueryDto,
+  ): Prisma.ReceivableWhereInput {
     if (query.regime && query.dateBasis) {
       throw new BadRequestException(
         'Informe regime ou dateBasis, não os dois ao mesmo tempo',
@@ -104,17 +143,19 @@ export class ReceivableService {
         dueDate: { lt: startOfTodayUtc() },
       });
     }
+    if (query.paymentMethodId) {
+      filters.push(
+        query.paymentMethodId === NO_PAYMENT_METHOD_KEY
+          ? { status: PaymentStatus.PAID, paymentMethodId: null }
+          : { paymentMethodId: query.paymentMethodId },
+      );
+    }
     if (query.month) {
       const { start, end } = monthRange(query.month);
       filters.push(this.periodFilter({ gte: start, lt: end }, query));
     }
 
-    const receivables = await this.prisma.receivable.findMany({
-      where: filters.length > 0 ? { AND: filters } : undefined,
-      include: receivableInclude,
-      orderBy: [{ dueDate: 'asc' }, { number: 'asc' }],
-    });
-    return receivables.map((receivable) => this.toResponse(receivable));
+    return filters.length > 0 ? { AND: filters } : {};
   }
 
   private periodFilter(
@@ -267,12 +308,17 @@ export class ReceivableService {
     if (receivable.status === PaymentStatus.PAID) {
       throw new ConflictException('Esta NF de serviço já foi recebida');
     }
+    const payment = await this.paymentResolver.resolve(dto, {
+      companyId: receivable.companyId,
+      direction: 'inflow',
+    });
 
     const updated = await this.prisma.receivable.update({
       where: { id },
       data: {
         status: PaymentStatus.PAID,
         receiptDate: new Date(dto.receiptDate),
+        ...withoutCardFields(payment),
       },
       include: receivableInclude,
     });
@@ -294,7 +340,11 @@ export class ReceivableService {
 
     const updated = await this.prisma.receivable.update({
       where: { id },
-      data: { status: PaymentStatus.PENDING, receiptDate: null },
+      data: {
+        status: PaymentStatus.PENDING,
+        receiptDate: null,
+        ...CLEARED_PAYMENT,
+      },
       include: receivableInclude,
     });
     return this.toResponse(updated);

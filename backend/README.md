@@ -17,6 +17,7 @@ Referência das rotas do backend. Base: `http://localhost:3000`.
 - [Boletos](#boletos-bills)
 - [Contas a Receber](#contas-a-receber-receivables)
 - [Faturas emitidas e caução](#faturas-emitidas-e-caução-project-billings-retainage-releases-banks)
+- [Formas de pagamento e cartões](#formas-de-pagamento-e-cartões-payment-methods-cards-payments)
 - [Relatórios](#relatórios-reports)
 
 ---
@@ -349,6 +350,7 @@ Os boletos que a empresa recebe e precisa pagar. Vários boletos podem pertencer
 | DELETE | `/bills/installments/:groupId`   | Remove a NF inteira (204)                   |
 | POST   | `/bills/:id/payment`             | Registra pagamento                          |
 | DELETE | `/bills/:id/payment`             | Estorna pagamento                           |
+| GET    | `/bills/payment-method-totals`   | Totais por forma, com os filtros da lista   |
 
 ### Cadastro da NF com os boletos
 
@@ -392,7 +394,9 @@ Opcional, até 60 caracteres. Guarda o **número do documento** do boleto (texto
 
 ### Boleto já pago no cadastro
 
-`POST /bills` e cada item de `installments` em `POST /bills/installments` aceitam `paymentDate` (opcional, `aaaa-mm-dd`). Com ele, o boleto já nasce `PAID` com essa data de pagamento; sem ele, nasce `PENDING`. No `PATCH` o campo não é aceito — pagamento e estorno continuam em `/bills/:id/payment`.
+`POST /bills` e cada item de `installments` em `POST /bills/installments` aceitam `paymentDate` (opcional, `aaaa-mm-dd`) junto com os [campos da forma de pagamento](#campos-por-forma). Com eles, o boleto já nasce `PAID`; sem eles, nasce `PENDING`. Forma sem data é recusada.
+
+`plannedPaymentMethodId` (opcional) guarda a **forma prevista** e pré-preenche o pagamento. Com forma prevista diferente de Boleto, `digitableLine` é recusada. No `PATCH` o campo não é aceito — pagamento e estorno continuam em `/bills/:id/payment`.
 
 ### Aviso de NF já cadastrada — `GET /bills/duplicates`
 
@@ -406,8 +410,10 @@ Pagar, estornar e editar são **por boleto**, com uma exceção: `documentNumber
 
 ```json
 POST /bills/:id/payment
-{ "paymentDate": "2026-06-18" }
+{ "paymentDate": "2026-06-18", "paymentMethodId": "payment_method_pix", "bankId": "clx..." }
 ```
+
+O estorno limpa data, forma, banco, cartão, parcelas, número do cheque e observação.
 
 `DELETE /bills/installments/:groupId` remove a NF inteira e é recusado (409) se algum boleto dela estiver pago. Remover o último boleto de uma NF remove também o grupo.
 
@@ -415,7 +421,9 @@ POST /bills/:id/payment
 
 ### Filtros
 
-`GET /bills?companyId=&projectId=&categoryId=&supplierId=&status=&month=aaaa-mm&dateBasis=issue|due|payment`
+`GET /bills?companyId=&projectId=&categoryId=&supplierId=&status=&paymentMethodId=&cardId=&month=aaaa-mm&dateBasis=issue|due|payment`
+
+- `paymentMethodId=none` traz os pagos sem forma informada (lançamentos anteriores ao cadastro de formas)
 
 - `status`: `PENDING`, `PAID` ou `OVERDUE`
 - `month` + `dateBasis` escolhe a data usada: `issue` (emissão da NF), `due` (vencimento — é o que a tela de Boletos usa) ou `payment` (pagamento)
@@ -485,12 +493,12 @@ As retenções sofridas ficam em `receivable_withholdings`. As retenções antig
 
 ```json
 POST /receivables/:id/receipt
-{ "receiptDate": "2026-06-28" }
+{ "receiptDate": "2026-06-28", "paymentMethodId": "payment_method_transfer", "bankId": "clx..." }
 ```
 
 O valor esperado no recebimento é o **líquido**, e é ele que entra no fluxo de caixa. NF recebida não pode ser editada; estorne antes.
 
-**Filtros:** `?companyId=&projectId=&clientName=&status=&month=aaaa-mm&dateBasis=competence|issue|receipt`. A tela de Contas a Receber usa `dateBasis=competence`. `clientName` compara o tomador exatamente, com os valores devolvidos por `/receivables/client-names`.
+**Filtros:** `?companyId=&projectId=&clientId=&status=&paymentMethodId=&month=aaaa-mm&dateBasis=competence|issue|receipt`. A tela de Contas a Receber usa `dateBasis=competence`. `GET /receivables/payment-method-totals` soma o líquido por forma com os mesmos filtros.
 
 **Totais da obra:** `GET /receivables/summary?projectId=` devolve `invoiceCount`, `receivedCount`, `grossInvoiced`, `withholdingTotal`, `netInvoiced`, `received` (líquido das NFs recebidas) e `outstanding` (líquido das NFs pendentes) — é o que a tela de detalhe da obra mostra.
 
@@ -515,7 +523,7 @@ Fatura emitida **pela empresa contra uma obra** — um recebível, ao lado das N
 - `amount` > 0, string com até 2 casas
 - **caução** (opcional): envie `retainagePercent` (menor que 100, até 2 casas) **ou** `retainageAmount`, nunca os dois. Com percentual, o valor é calculado em centavos, arredondando o meio para cima (`10.10 × 5% = 0.51`); o percentual fica guardado só como referência e é reaplicado se o valor da fatura mudar
 - caução maior ou igual ao valor é recusada; `netAmount = amount − retainageAmount` é sempre calculado pela API — enviar `netAmount` retorna 400
-- `paymentDate` + `bankId` (opcionais) lançam uma fatura antiga já paga: os dois juntos ou nenhum, e a data não pode ser futura
+- `paymentDate` + [campos da forma](#campos-por-forma) (opcionais) lançam uma fatura antiga já paga; forma sem data é recusada e a data não pode ser futura
 
 Caução **não é imposto**: não entra no relatório de retenções. É valor que a obra devolve depois.
 
@@ -523,19 +531,20 @@ Caução **não é imposto**: não entra no relatório de retenções. É valor 
 
 | Rota | O que faz |
 |---|---|
-| `GET /project-billings` | lista; filtros `companyId`, `projectId`, `bankId`, `status`, `month=aaaa-mm` e `dateBasis=due` (padrão) ou `payment` |
+| `GET /project-billings` | lista; filtros `companyId`, `projectId`, `bankId`, `paymentMethodId`, `status`, `month=aaaa-mm` e `dateBasis=due` (padrão) ou `payment` |
+| `GET /project-billings/payment-method-totals` | líquido por forma, com os mesmos filtros |
 | `GET /project-billings/summary` | totais com **os mesmos filtros**: `invoiced`, `retainage`, `received` (líquido das pagas), `retainageReleased`, `totalReceived` e `receivedByBank` |
 | `GET/PATCH/DELETE /project-billings/:id` | detalhe, edição e exclusão |
-| `POST /project-billings/:id/payment` | `{ "paymentDate", "bankId" }` — o pagamento corresponde ao **líquido** |
-| `DELETE /project-billings/:id/payment` | estorna, limpando data e banco |
+| `POST /project-billings/:id/payment` | `{ "paymentDate", "paymentMethodId", ... }` — o pagamento corresponde ao **líquido** |
+| `DELETE /project-billings/:id/payment` | estorna, limpando data, forma, banco, cheque e observação |
 
 Fatura paga não aceita mudar valor nem caução (os demais campos podem ser editados) e não pode ser excluída — estorne antes. O `PATCH` não mexe em pagamento.
 
-**Total por banco:** soma pagamentos de fatura e devoluções de caução que respeitam os filtros ativos (empresa, obra, banco e mês — a devolução usa a própria data). Com `status=PENDING` ou `OVERDUE` as devoluções ficam de fora. Para bater com o extrato, use `dateBasis=payment`.
+**Total por banco (`receivedByBank`):** soma pagamentos de fatura e devoluções de caução que respeitam os filtros ativos (empresa, obra, banco e mês — a devolução usa a própria data). Com `status=PENDING` ou `OVERDUE` as devoluções ficam de fora. Para bater com o extrato, use `dateBasis=payment`. A tela de Faturas mostra também o [movimento por banco](#movimento-por-banco--get-reportsbank-totals), que considera todas as formas com banco.
 
 ### Devolução de caução
 
-A devolução vem por obra, não por fatura, e cai na conta de uma empresa: `POST /retainage-releases` com `{ "projectId", "companyId", "amount", "returnDate", "bankId" }`.
+A devolução vem por obra, não por fatura, e cai na conta de uma empresa: `POST /retainage-releases` com `{ "projectId", "companyId", "amount", "returnDate" }` e os [campos da forma](#campos-por-forma). O banco deixa de ser obrigatório quando a forma é Dinheiro.
 
 - saldo = cauções das faturas da obra naquela empresa − devoluções; devolução acima do saldo é recusada
 - data não pode ser futura
@@ -547,6 +556,56 @@ Excluir fatura, reduzir a caução ou trocar a obra/empresa de uma fatura é rec
 ### Bancos
 
 `GET /banks` lista os bancos cadastrados (Itaú 341, Banco do Brasil 001, Santander 033). Eles são criados pela migração `20261007120000_project_billings` e mantidos pelo seed; não há tela de cadastro.
+
+---
+
+## Formas de pagamento e cartões (`/payment-methods`, `/cards`, `/payments`)
+
+Todo pagamento ou recebimento (boletos, NFs de serviço, faturas e devoluções de caução) registra **data e forma**. As oito formas são criadas pela migração `20261130120000_payment_methods` (e mantidas pelo seed) com ids fixos: `payment_method_bank_slip`, `_pix`, `_transfer`, `_credit_card`, `_debit_card`, `_cash`, `_auto_debit` e `_check`. O `type` de cada uma define os campos pedidos e não muda.
+
+| Rota | Quem | O que faz |
+|---|---|---|
+| `GET /payment-methods?activeOnly=true` | todos | lista na ordem; `activeOnly` esconde as inativas |
+| `PATCH /payment-methods/:id` | ADMIN | `{ "name", "isActive" }` — não há criação nem exclusão |
+| `GET /cards?companyId=&type=&activeOnly=` | todos | lista com `issuerBank`, `company` e `paymentCount` |
+| `POST /cards`, `PATCH /cards/:id`, `DELETE /cards/:id` | ADMIN e OPERATOR | cadastro de cartões |
+| `POST /payments/assign-method` | ADMIN | atribui forma a lançamentos antigos (abaixo) |
+
+Forma **inativa** é recusada em pagamento novo, mas continua nos lançamentos que já a usam.
+
+### Campos por forma
+
+| Forma | Banco (`bankId`) | Cartão (`cardId`) | Outros |
+|---|---|---|---|
+| Boleto, PIX, Transferência | obrigatório | — | |
+| Cartão de crédito | — | obrigatório, tipo crédito | `cardInstallments` 1 a 24 (padrão 1), só informativo |
+| Cartão de débito | obrigatório | obrigatório, tipo débito | |
+| Dinheiro | — | — | |
+| Débito automático | obrigatório | — | |
+| Cheque | opcional | — | `checkNumber` opcional |
+
+`paymentNote` (até 500 caracteres) vale para todas. Campo obrigatório ausente **e** campo que não se aplica à forma são recusados (400), nunca ignorados. O cartão precisa ser **da mesma empresa** do lançamento e estar ativo.
+
+Cartão e débito automático são só para **pagamentos** (boletos): NFs de serviço, faturas e devoluções de caução aceitam Boleto, PIX, Transferência, Dinheiro e Cheque.
+
+### Cartões
+
+`{ "nickname", "brand": "VISA|MASTERCARD|ELO|AMEX|HIPERCARD|OTHER", "lastFourDigits", "type": "CREDIT|DEBIT", "issuerBankId", "companyId", "isActive" }`. Guarda **só os 4 últimos dígitos** (exatamente 4, validado também por `CHECK` no banco); número completo, validade e CVV não existem no modelo e são recusados como campos desconhecidos. Cartão usado em pagamento não pode ser excluído (desative) nem mudar de tipo ou empresa.
+
+### Totais por forma
+
+`GET /bills/payment-method-totals`, `/receivables/payment-method-totals` e `/project-billings/payment-method-totals` aceitam os mesmos filtros da listagem e devolvem `{ total, count, groups: [{ key, label, type, total, count }] }`. Os grupos somam exatamente a listagem: uma linha por forma, `none` ("Não informada", pagos antes do cadastro de formas) e `pending` ("Em aberto").
+
+### Lançamentos antigos
+
+Pagamentos registrados antes desta funcionalidade ficam com forma nula — nada é inventado. O ADMIN pode atribuir em lote:
+
+```json
+POST /payments/assign-method
+{ "entity": "bill", "ids": ["..."], "paymentMethodId": "payment_method_transfer", "bankId": "clx..." }
+```
+
+`entity` é `bill`, `receivable`, `projectBilling` ou `retainageRelease`; até 500 ids. Só aceita lançamentos pagos e ainda sem forma (409 caso contrário); as regras de campos valem para cada empresa envolvida. A data do pagamento não muda.
 
 ---
 
@@ -599,6 +658,16 @@ Os testes de `report.e2e-spec.ts` provam, mês a mês e nos dois regimes, que os
 ```
 
 `inflow` é o **líquido** das NFs de serviço; `inflowGross` e `inflowWithholdings` mostram o faturado bruto e as retenções sofridas. `outflow` é o valor dos boletos. O **líquido** das faturas e as devoluções de caução também entram em `inflow` (e em `inflowGross`, sem gerar retenção); o detalhamento fica em `projectBillingInflows`, por mês e no total. Meses sem movimento aparecem zerados, e `accumulatedBalance` acumula desde o início do período consultado.
+
+**Agrupamento por forma:** com `regime=cash&groupBy=paymentMethod`, `byPaymentMethod` traz entradas, saídas e saldo de cada forma no período (`none` para pagamentos sem forma). Em competência o agrupamento é recusado (400), porque o que está em aberto ainda não tem forma; sem `groupBy`, `byPaymentMethod` é `null`.
+
+### Gastos por cartão — `GET /reports/card-spending`
+
+`?from=aaaa-mm&to=aaaa-mm&companyId=&cardId=` — boletos pagos com cartão, agrupados por cartão e por **mês da data de pagamento**: `cards: [{ card, total, count, months: [{ month, total, count, entries }] }]`, com `total` e `count` gerais. Serve para conferir com a fatura do cartão; o ciclo de fechamento do cartão não é modelado.
+
+### Movimento por banco — `GET /reports/bank-totals`
+
+`?from=&to=&companyId=&projectId=` (sem período, considera tudo) — por banco, pela data de pagamento: `receivables`, `projectBillings` e `retainageReleases` somam em `inflow`; boletos pagos com banco (qualquer forma que tenha banco) são `outflow`; `balance` é a diferença.
 
 ### Retenções sofridas — `GET /reports/withholdings`
 

@@ -14,10 +14,15 @@ import {
   isSerializationFailure,
   retainageBalance,
 } from './retainage-balance';
+import {
+  PaymentDetailsResolver,
+  withoutCardFields,
+} from '../payment/payment-details.resolver';
 
 const releaseInclude = {
   company: true,
   bank: true,
+  paymentMethod: true,
 } satisfies Prisma.RetainageReleaseInclude;
 
 type ReleaseWithRelations = Prisma.RetainageReleaseGetPayload<{
@@ -34,7 +39,10 @@ const NOT_FOUND = 'Devolução de caução não encontrada';
 
 @Injectable()
 export class RetainageReleaseService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly paymentResolver: PaymentDetailsResolver,
+  ) {}
 
   async create(dto: CreateRetainageReleaseDto) {
     const amount = new Prisma.Decimal(dto.amount);
@@ -44,6 +52,10 @@ export class RetainageReleaseService {
       );
     }
     assertNotFuture(dto.returnDate, 'Data da devolução não pode ser futura');
+    const payment = await this.paymentResolver.resolve(dto, {
+      companyId: dto.companyId,
+      direction: 'inflow',
+    });
 
     try {
       const release = await this.prisma.$transaction(async (tx) => {
@@ -62,7 +74,7 @@ export class RetainageReleaseService {
             companyId: dto.companyId,
             amount,
             returnDate: new Date(dto.returnDate),
-            bankId: dto.bankId,
+            ...withoutCardFields(payment),
           },
           include: releaseInclude,
         });

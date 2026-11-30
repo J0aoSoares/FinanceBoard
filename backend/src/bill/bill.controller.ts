@@ -43,6 +43,11 @@ export class BillController {
     return this.billService.findAll(query);
   }
 
+  @Get('payment-method-totals')
+  paymentMethodTotals(@Query() query: ListBillsQueryDto) {
+    return this.billService.paymentMethodTotals(query);
+  }
+
   @Get('duplicates')
   findDuplicates(@Query() query: FindDuplicatesQueryDto) {
     return this.billService.findDuplicates(query);

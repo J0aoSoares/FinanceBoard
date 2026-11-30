@@ -14,8 +14,11 @@ import { BillsFilters } from './BillsFilters';
 import { BillsTable } from './BillsTable';
 import { BillFormModal } from './BillFormModal';
 import { PaymentModal } from './PaymentModal';
+import { AssignPaymentMethodModal } from '../payments/AssignPaymentMethodModal';
+import { PaymentMethodTotalsPanel } from '../payments/PaymentMethodTotalsPanel';
 import { billLabel, nfLabel } from './bill-form';
 import {
+  useBillPaymentMethodTotals,
   useBills,
   useDeleteBill,
   useDeleteBillGroup,
@@ -31,7 +34,8 @@ type FormState = { open: false } | { open: true; bill: Bill | null };
 
 export function BillsPage() {
   const { global, screen } = useGlobalFilters();
-  const { canWrite } = useAuth();
+  const { canWrite, isAdmin } = useAuth();
+  const [assigning, setAssigning] = useState(false);
   const [formState, setFormState] = useState<FormState>({ open: false });
   const [payingBill, setPayingBill] = useState<Bill | null>(null);
 
@@ -42,8 +46,14 @@ export function BillsPage() {
     categoryId: screen.categoryId,
     supplierId: screen.supplierId,
     status: screen.status,
+    paymentMethodId: screen.paymentMethodId,
+    cardId: screen.cardId,
   };
   const { data, isLoading, isError, error, isFetching } = useBills(filters);
+  const totals = useBillPaymentMethodTotals(filters);
+  const withoutMethod = (data ?? [])
+    .filter((bill) => bill.status === 'PAID' && !bill.paymentMethodId)
+    .map((bill) => bill.id);
 
   const reversePayment = useReversePayment();
   const deleteBill = useDeleteBill();
@@ -143,6 +153,16 @@ export function BillsPage() {
             onDelete={confirmDelete}
             onDeleteGroup={confirmDeleteGroup}
           />
+          <PaymentMethodTotalsPanel
+            title="Por forma de pagamento"
+            tone="outflow"
+            totals={totals.data}
+            onAssign={
+              isAdmin && withoutMethod.length > 0
+                ? () => setAssigning(true)
+                : undefined
+            }
+          />
           {isFetching && (
             <Text size="xs" c="dimmed">
               Atualizando…
@@ -157,6 +177,15 @@ export function BillsPage() {
           bill={formState.bill}
           defaultCompanyId={global.companyId}
           onClose={() => setFormState({ open: false })}
+        />
+      )}
+
+      {assigning && (
+        <AssignPaymentMethodModal
+          entity="bill"
+          ids={withoutMethod}
+          companyId={global.companyId ?? null}
+          onClose={() => setAssigning(false)}
         />
       )}
 

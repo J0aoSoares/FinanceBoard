@@ -19,7 +19,12 @@ import { CategorySelect } from '../../components/fields/CategorySelect';
 import { CompanySelect } from '../../components/fields/CompanySelect';
 import { DateField } from '../../components/fields/DateField';
 import { MoneyInput } from '../../components/fields/MoneyInput';
+import { PaymentMethodSelect } from '../../components/fields/PaymentMethodSelect';
 import { SupplierSelect } from '../../components/fields/SupplierSelect';
+import { usePaymentMethods } from '../../hooks/use-payment-methods';
+import { emptyPaymentDetails, findMethod } from '../../lib/payment-methods';
+import { PaymentDetailsFields } from '../payments/PaymentDetailsFields';
+import { usePaymentDetails } from '../payments/use-payment-details';
 import {
   billDuplicatesQuery,
   useBillDuplicates,
@@ -37,6 +42,8 @@ import {
   duplicateDescription,
   duplicateQueryFor,
   emptyBillForm,
+  hasPaidInstallment,
+  hidesDigitableLine,
   nfIdentityChanged,
   type BillFormValues,
 } from './bill-form';
@@ -78,8 +85,22 @@ export function BillFormModal({
     validateInputOnBlur: true,
   });
 
+  const { data: methods } = usePaymentMethods();
+  const paymentDetails = usePaymentDetails();
   const values = form.getValues();
   const isEditing = bill !== null;
+  const paidAtCreation = !isEditing && hasPaidInstallment(values);
+
+  const changePlannedMethod = (id: string | null) => {
+    form.setFieldValue('plannedPaymentMethodId', id);
+    form.setFieldValue(
+      'hideDigitableLine',
+      hidesDigitableLine(findMethod(methods, id)?.type),
+    );
+    if (!paymentDetails.value.paymentMethodId) {
+      paymentDetails.onChange(emptyPaymentDetails(id));
+    }
+  };
   const nfOnly = isEditing && bill.status === 'PAID';
   const grouped = isEditing && (bill.group?.billCount ?? 1) > 1;
   const pending = createInstallments.isPending || updateBill.isPending;
@@ -110,13 +131,20 @@ export function BillFormModal({
         { onSuccess },
       );
     } else {
-      createInstallments.mutate(buildInstallmentsPayload(submitted), {
-        onSuccess,
-      });
+      createInstallments.mutate(
+        buildInstallmentsPayload(
+          submitted,
+          hasPaidInstallment(submitted) ? paymentDetails.build() : null,
+        ),
+        { onSuccess },
+      );
     }
   };
 
   const handleSubmit = async (submitted: BillFormValues) => {
+    if (paidAtCreation && !paymentDetails.attempt()) {
+      return;
+    }
     const query = duplicateQueryFor(submitted, bill?.id);
     if (!query || !nfIdentityChanged(bill, submitted)) {
       save(submitted);
@@ -252,7 +280,7 @@ export function BillFormModal({
               />
             </Grid.Col>
 
-            <Grid.Col span={12}>
+            <Grid.Col span={{ base: 12, sm: 7 }}>
               <CategorySelect
                 disabled={nfOnly}
                 creatable
@@ -260,6 +288,18 @@ export function BillFormModal({
                 withAsterisk
                 clearable={false}
                 {...form.getInputProps('categoryId')}
+              />
+            </Grid.Col>
+            <Grid.Col span={{ base: 12, sm: 5 }}>
+              <PaymentMethodSelect
+                label="Forma de pagamento prevista"
+                description="Opcional — pré-preenche o pagamento"
+                placeholder="Não definida"
+                clearable
+                direction="outflow"
+                disabled={nfOnly}
+                value={values.plannedPaymentMethodId}
+                onChange={changePlannedMethod}
               />
             </Grid.Col>
           </Grid>
@@ -271,8 +311,24 @@ export function BillFormModal({
               <InstallmentsEditor
                 form={form}
                 editing={isEditing}
+                showDigitableLine={!values.hideDigitableLine}
               />
             </>
+          )}
+
+          {paidAtCreation && (
+            <Stack gap="xs">
+              <Text size="sm" fw={500}>
+                Como os boletos marcados como pagos foram pagos
+              </Text>
+              <PaymentDetailsFields
+                direction="outflow"
+                companyId={values.companyId}
+                value={paymentDetails.value}
+                onChange={paymentDetails.onChange}
+                errors={paymentDetails.errors}
+              />
+            </Stack>
           )}
 
           <Group justify="flex-end" gap="xs">

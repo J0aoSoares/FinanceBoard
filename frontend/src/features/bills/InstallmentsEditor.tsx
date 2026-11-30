@@ -43,11 +43,13 @@ import classes from './InstallmentsEditor.module.css';
 interface InstallmentsEditorProps {
   form: UseFormReturnType<BillFormValues>;
   editing: boolean;
+  showDigitableLine: boolean;
 }
 
 export function InstallmentsEditor({
   form,
   editing,
+  showDigitableLine,
 }: InstallmentsEditorProps) {
   const [generatorOpen, setGeneratorOpen] = useState(false);
   const values = form.getValues();
@@ -225,7 +227,9 @@ export function InstallmentsEditor({
               <th className={classes.label}>Rótulo</th>
               <th className={classes.date}>Vencimento</th>
               <th className={classes.amount}>Valor</th>
-              <th>Nº do documento / linha digitável (opcional)</th>
+              {showDigitableLine && (
+                <th>Nº do documento / linha digitável (opcional)</th>
+              )}
               {!editing && <th className={classes.payment}>Pago</th>}
               {!editing && <th className={classes.remove} />}
             </tr>
@@ -264,17 +268,19 @@ export function InstallmentsEditor({
                     }}
                   />
                 </td>
-                <td>
-                  <TextInput
-                    size="xs"
-                    aria-label={`Número do documento do boleto ${index + 1}`}
-                    placeholder="Nº do documento ou linha digitável"
-                    classNames={{ input: 'fb-numeric' }}
-                    {...form.getInputProps(
-                      `installments.${index}.digitableLine`,
-                    )}
-                  />
-                </td>
+                {showDigitableLine && (
+                  <td>
+                    <TextInput
+                      size="xs"
+                      aria-label={`Número do documento do boleto ${index + 1}`}
+                      placeholder="Nº do documento ou linha digitável"
+                      classNames={{ input: 'fb-numeric' }}
+                      {...form.getInputProps(
+                        `installments.${index}.digitableLine`,
+                      )}
+                    />
+                  </td>
+                )}
                 {!editing && (
                   <td>
                     <Group gap="xs" wrap="nowrap" align="flex-start">

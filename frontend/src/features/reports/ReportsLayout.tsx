@@ -2,6 +2,7 @@ import { Button, Stack } from '@mantine/core';
 import {
   IconBuildingCommunity,
   IconChartBar,
+  IconCreditCard,
   IconReceiptTax,
 } from '@tabler/icons-react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
@@ -19,6 +20,11 @@ const reports = [
     path: '/reports/project-results',
     label: 'Resultado por obra',
     icon: IconBuildingCommunity,
+  },
+  {
+    path: '/reports/card-spending',
+    label: 'Gastos por cartão',
+    icon: IconCreditCard,
   },
 ];
 

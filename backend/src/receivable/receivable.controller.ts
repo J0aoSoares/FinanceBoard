@@ -31,6 +31,11 @@ export class ReceivableController {
     return this.receivableService.findAll(query);
   }
 
+  @Get('payment-method-totals')
+  paymentMethodTotals(@Query() query: ListReceivablesQueryDto) {
+    return this.receivableService.paymentMethodTotals(query);
+  }
+
   @Get('summary')
   summary(@Query() query: ReceivableSummaryQueryDto) {
     return this.receivableService.summary(query.projectId);

@@ -2,6 +2,8 @@ import { request } from '../lib/http';
 import type {
   CreateProjectBillingInput,
   CreateRetainageReleaseInput,
+  PaymentDetailsInput,
+  PaymentMethodTotals,
   ProjectBilling,
   ProjectBillingFilters,
   ProjectBillingTotals,
@@ -33,14 +35,21 @@ export const updateProjectBilling = (
 export const deleteProjectBilling = (id: string) =>
   request<null>(`/project-billings/${id}`, { method: 'DELETE' });
 
+export const getProjectBillingPaymentMethodTotals = (
+  filters: ProjectBillingFilters,
+) =>
+  request<PaymentMethodTotals>('/project-billings/payment-method-totals', {
+    params: { ...filters },
+  });
+
 export const registerProjectBillingPayment = (
   id: string,
   paymentDate: string,
-  bankId: string,
+  details: PaymentDetailsInput,
 ) =>
   request<ProjectBilling>(`/project-billings/${id}/payment`, {
     method: 'POST',
-    body: { paymentDate, bankId },
+    body: { paymentDate, ...details },
   });
 
 export const removeProjectBillingPayment = (id: string) =>

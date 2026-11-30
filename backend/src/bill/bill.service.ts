@@ -4,7 +4,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { PaymentStatus, Prisma } from '@prisma/client';
+import {
+  PaymentMethod,
+  PaymentMethodType,
+  PaymentStatus,
+  Prisma,
+} from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   billDateBasisWhere,
@@ -17,7 +22,10 @@ import {
 import { documentNumberKey } from '../common/document-number.util';
 import { monthRange, startOfTodayUtc } from '../common/period.util';
 import { CreateBillDto } from './dto/create-bill.dto';
-import { CreateInstallmentsDto } from './dto/create-installments.dto';
+import {
+  CreateInstallmentsDto,
+  InstallmentDto,
+} from './dto/create-installments.dto';
 import { FindDuplicatesQueryDto } from './dto/find-duplicates-query.dto';
 import {
   BillStatusFilter,
@@ -25,12 +33,26 @@ import {
 } from './dto/list-bills-query.dto';
 import { PayBillDto } from './dto/pay-bill.dto';
 import { UpdateBillDto } from './dto/update-bill.dto';
+import {
+  CLEARED_CARD_PAYMENT,
+  CLEARED_PAYMENT,
+  PaymentDetailsResolver,
+  ResolvedPayment,
+} from '../payment/payment-details.resolver';
+import {
+  NO_PAYMENT_METHOD_KEY,
+  paymentMethodTotals,
+} from '../payment/payment-totals';
 
 const billInclude = {
   company: true,
   project: true,
   category: true,
   supplier: true,
+  plannedPaymentMethod: true,
+  paymentMethod: true,
+  bank: true,
+  card: { include: { issuerBank: true } },
   group: {
     include: {
       bills: {
@@ -50,7 +72,10 @@ type GroupMember = NonNullable<BillWithRelations['group']>['bills'][number];
 
 @Injectable()
 export class BillService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly paymentResolver: PaymentDetailsResolver,
+  ) {}
 
   async create(dto: CreateBillDto) {
     const amount = this.toPositiveDecimal(
@@ -59,6 +84,12 @@ export class BillService {
     );
     this.assertDateOrder(dto.issueDate ?? null, dto.dueDate);
     const digitableLine = this.digitableLineValue(dto.digitableLine) ?? null;
+    await this.assertPlannedMethod(dto.plannedPaymentMethodId, digitableLine);
+    const payment = await this.paymentResolver.resolveOptional(
+      dto.paymentDate,
+      dto,
+      { companyId: dto.companyId, direction: 'outflow' },
+    );
 
     try {
       const bill = await this.prisma.bill.create({
@@ -69,11 +100,12 @@ export class BillService {
           amount,
           issueDate: this.optionalDate(dto.issueDate),
           dueDate: new Date(dto.dueDate),
-          ...this.paymentFields(dto.paymentDate),
+          ...this.paymentFields(dto.paymentDate, payment),
           companyId: dto.companyId,
           projectId: dto.projectId ?? null,
           categoryId: dto.categoryId,
           supplierId: dto.supplierId,
+          plannedPaymentMethodId: dto.plannedPaymentMethodId ?? null,
         },
         include: billInclude,
       });
@@ -92,8 +124,16 @@ export class BillService {
             'Valor total da NF deve ser maior que zero',
           );
     this.assertUniqueLabels(dto.installments.map((item) => item.label));
+    const planned = await this.plannedMethod(dto.plannedPaymentMethodId);
 
-    const installments = dto.installments.map((item) => {
+    const installments: Array<
+      Omit<InstallmentDto, 'amount' | 'digitableLine'> & {
+        amount: Prisma.Decimal;
+        digitableLine: string | null | undefined;
+        payment: ResolvedPayment | null;
+      }
+    > = [];
+    for (const item of dto.installments) {
       const prefix = `Boleto ${item.label}: `;
       const amount = this.toPositiveDecimal(
         item.amount,
@@ -104,12 +144,16 @@ export class BillService {
           `${prefix}vencimento não pode ser anterior à emissão da NF`,
         );
       }
-      return {
-        ...item,
-        amount,
-        digitableLine: this.digitableLineValue(item.digitableLine, prefix),
-      };
-    });
+      const digitableLine = this.digitableLineValue(item.digitableLine, prefix);
+      this.assertDigitableLineFits(planned, digitableLine, prefix);
+      const payment = await this.withPrefix(prefix, () =>
+        this.paymentResolver.resolveOptional(item.paymentDate, item, {
+          companyId: dto.companyId,
+          direction: 'outflow',
+        }),
+      );
+      installments.push({ ...item, amount, digitableLine, payment });
+    }
 
     const sum = installments.reduce(
       (acc, item) => acc.plus(item.amount),
@@ -134,11 +178,12 @@ export class BillService {
             amount: item.amount,
             issueDate: this.optionalDate(dto.issueDate),
             dueDate: new Date(item.dueDate),
-            ...this.paymentFields(item.paymentDate),
+            ...this.paymentFields(item.paymentDate, item.payment),
             companyId: dto.companyId,
             projectId: dto.projectId ?? null,
             categoryId: dto.categoryId,
             supplierId: dto.supplierId,
+            plannedPaymentMethodId: dto.plannedPaymentMethodId ?? null,
             groupId: group.id,
           })),
         });
@@ -157,6 +202,29 @@ export class BillService {
   }
 
   async findAll(query: ListBillsQueryDto) {
+    const bills = await this.prisma.bill.findMany({
+      where: this.listWhere(query),
+      include: billInclude,
+      orderBy: [{ dueDate: 'asc' }, { installmentNumber: 'asc' }],
+    });
+    return bills.map((bill) => this.toResponse(bill));
+  }
+
+  async paymentMethodTotals(query: ListBillsQueryDto) {
+    const bills = await this.prisma.bill.findMany({
+      where: this.listWhere(query),
+      select: { amount: true, status: true, paymentMethod: true },
+    });
+    return paymentMethodTotals(
+      bills.map((bill) => ({
+        amount: bill.amount,
+        paid: this.isPaid(bill),
+        paymentMethod: bill.paymentMethod,
+      })),
+    );
+  }
+
+  private listWhere(query: ListBillsQueryDto): Prisma.BillWhereInput {
     if (query.regime && query.dateBasis) {
       throw new BadRequestException(
         'Informe regime ou dateBasis, não os dois ao mesmo tempo',
@@ -180,6 +248,16 @@ export class BillService {
     if (query.status) {
       filters.push(this.statusFilter(query.status));
     }
+    if (query.paymentMethodId) {
+      filters.push(
+        query.paymentMethodId === NO_PAYMENT_METHOD_KEY
+          ? { status: PaymentStatus.PAID, paymentMethodId: null }
+          : { paymentMethodId: query.paymentMethodId },
+      );
+    }
+    if (query.cardId) {
+      filters.push({ cardId: query.cardId });
+    }
     if (query.month) {
       const { start, end } = monthRange(query.month);
       filters.push(
@@ -189,12 +267,7 @@ export class BillService {
       );
     }
 
-    const bills = await this.prisma.bill.findMany({
-      where: filters.length > 0 ? { AND: filters } : undefined,
-      include: billInclude,
-      orderBy: [{ dueDate: 'asc' }, { installmentNumber: 'asc' }],
-    });
-    return bills.map((bill) => this.toResponse(bill));
+    return filters.length > 0 ? { AND: filters } : {};
   }
 
   private statusFilter(status: BillStatusFilter): Prisma.BillWhereInput {
@@ -324,6 +397,24 @@ export class BillService {
         ? existing.issueDate
         : nfChanges.issueDate;
     this.assertDateOrder(issueDate, dto.dueDate ?? existing.dueDate);
+    const digitableLine = this.digitableLineValue(dto.digitableLine);
+    if (dto.plannedPaymentMethodId) {
+      await this.paymentResolver.assertPlannedMethod(
+        dto.plannedPaymentMethodId,
+      );
+    }
+    const plannedId =
+      dto.plannedPaymentMethodId === undefined
+        ? existing.plannedPaymentMethodId
+        : dto.plannedPaymentMethodId;
+    this.assertDigitableLineFits(
+      plannedId
+        ? await this.prisma.paymentMethod.findUnique({
+            where: { id: plannedId },
+          })
+        : null,
+      digitableLine === undefined ? existing.digitableLine : digitableLine,
+    );
 
     // Número e emissão são da NF: valem para todos os boletos do grupo.
     const siblings = existing.groupId
@@ -360,7 +451,8 @@ export class BillService {
             ...amountChanges,
             ...nfChanges,
             description: dto.description,
-            digitableLine: this.digitableLineValue(dto.digitableLine),
+            digitableLine,
+            plannedPaymentMethodId: dto.plannedPaymentMethodId,
             dueDate: dto.dueDate ? new Date(dto.dueDate) : undefined,
             companyId: dto.companyId,
             projectId: dto.projectId,
@@ -395,12 +487,17 @@ export class BillService {
     if (bill.status === PaymentStatus.PAID) {
       throw new ConflictException('Este boleto já está pago');
     }
+    const payment = await this.paymentResolver.resolve(dto, {
+      companyId: bill.companyId,
+      direction: 'outflow',
+    });
 
     const updated = await this.prisma.bill.update({
       where: { id },
       data: {
         status: PaymentStatus.PAID,
         paymentDate: new Date(dto.paymentDate),
+        ...payment,
       },
       include: billInclude,
     });
@@ -420,7 +517,12 @@ export class BillService {
 
     const updated = await this.prisma.bill.update({
       where: { id },
-      data: { status: PaymentStatus.PENDING, paymentDate: null },
+      data: {
+        status: PaymentStatus.PENDING,
+        paymentDate: null,
+        ...CLEARED_PAYMENT,
+        ...CLEARED_CARD_PAYMENT,
+      },
       include: billInclude,
     });
     return this.toResponse(updated);
@@ -507,10 +609,55 @@ export class BillService {
     return bill.status === PaymentStatus.PAID;
   }
 
-  private paymentFields(paymentDate: string | undefined) {
+  private paymentFields(
+    paymentDate: string | undefined,
+    payment: ResolvedPayment | null,
+  ) {
     return paymentDate
-      ? { status: PaymentStatus.PAID, paymentDate: new Date(paymentDate) }
+      ? {
+          status: PaymentStatus.PAID,
+          paymentDate: new Date(paymentDate),
+          ...payment,
+        }
       : {};
+  }
+
+  private async plannedMethod(id: string | null | undefined) {
+    return id ? this.paymentResolver.assertPlannedMethod(id) : null;
+  }
+
+  private async assertPlannedMethod(
+    id: string | null | undefined,
+    digitableLine: string | null,
+  ) {
+    this.assertDigitableLineFits(await this.plannedMethod(id), digitableLine);
+  }
+
+  private assertDigitableLineFits(
+    planned: PaymentMethod | null,
+    digitableLine: string | null | undefined,
+    prefix = '',
+  ) {
+    if (
+      planned &&
+      planned.type !== PaymentMethodType.BANK_SLIP &&
+      digitableLine
+    ) {
+      throw new BadRequestException(
+        `${prefix}linha digitável só se aplica quando a forma prevista é Boleto, não ${planned.name}`,
+      );
+    }
+  }
+
+  private async withPrefix<T>(prefix: string, run: () => Promise<T>) {
+    try {
+      return await run();
+    } catch (error) {
+      if (error instanceof BadRequestException) {
+        throw new BadRequestException(`${prefix}${error.message}`);
+      }
+      throw error;
+    }
   }
 
   private digitableLineValue(value: string | null | undefined, prefix = '') {

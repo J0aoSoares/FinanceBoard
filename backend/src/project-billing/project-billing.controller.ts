@@ -30,6 +30,11 @@ export class ProjectBillingController {
     return this.projectBillingService.findAll(query);
   }
 
+  @Get('payment-method-totals')
+  paymentMethodTotals(@Query() query: ListProjectBillingsQueryDto) {
+    return this.projectBillingService.paymentMethodTotals(query);
+  }
+
   @Get('summary')
   summary(@Query() query: ListProjectBillingsQueryDto) {
     return this.projectBillingService.summary(query);

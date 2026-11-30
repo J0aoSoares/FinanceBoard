@@ -5,6 +5,7 @@ import {
   createRetainageRelease,
   deleteProjectBilling,
   deleteRetainageRelease,
+  getProjectBillingPaymentMethodTotals,
   getProjectBillingTotals,
   getProjectRetainage,
   listProjectBillings,
@@ -15,6 +16,7 @@ import {
 import type {
   CreateProjectBillingInput,
   CreateRetainageReleaseInput,
+  PaymentDetailsInput,
   ProjectBillingFilters,
   UpdateProjectBillingInput,
 } from '../api/types';
@@ -40,6 +42,15 @@ export const useProjectBillingTotals = (filters: ProjectBillingFilters) =>
   useQuery({
     queryKey: ['project-billings', 'summary', filters],
     queryFn: () => getProjectBillingTotals(filters),
+    placeholderData: (previous) => previous,
+  });
+
+export const useProjectBillingPaymentMethodTotals = (
+  filters: ProjectBillingFilters,
+) =>
+  useQuery({
+    queryKey: ['project-billings', 'payment-method-totals', filters],
+    queryFn: () => getProjectBillingPaymentMethodTotals(filters),
     placeholderData: (previous) => previous,
   });
 
@@ -95,12 +106,12 @@ export const useRegisterProjectBillingPayment = () =>
     ({
       id,
       paymentDate,
-      bankId,
+      details,
     }: {
       id: string;
       paymentDate: string;
-      bankId: string;
-    }) => registerProjectBillingPayment(id, paymentDate, bankId),
+      details: PaymentDetailsInput;
+    }) => registerProjectBillingPayment(id, paymentDate, details),
     'Pagamento registrado.',
     'Não foi possível registrar o pagamento',
   );

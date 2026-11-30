@@ -21,9 +21,11 @@ export interface ScreenFilters {
   projectId?: string;
   categoryId?: string;
   supplierId?: string;
-  clientName?: string;
+  clientId?: string;
   status?: EffectiveStatus;
   bankId?: string;
+  paymentMethodId?: string;
+  cardId?: string;
   dateBasis?: ProjectBillingDateBasis;
 }
 
@@ -56,11 +58,13 @@ export function useGlobalFilters() {
       projectId: read('projectId'),
       categoryId: read('categoryId'),
       supplierId: read('supplierId'),
-      clientName: read('clientName'),
+      clientId: read('clientId'),
       status: STATUSES.includes(status as EffectiveStatus)
         ? (status as EffectiveStatus)
         : undefined,
       bankId: read('bankId'),
+      paymentMethodId: read('paymentMethodId'),
+      cardId: read('cardId'),
       dateBasis: DATE_BASES.includes(dateBasis as ProjectBillingDateBasis)
         ? (dateBasis as ProjectBillingDateBasis)
         : undefined,
@@ -93,9 +97,11 @@ export function useGlobalFilters() {
           'projectId',
           'categoryId',
           'supplierId',
-          'clientName',
+          'clientId',
           'status',
           'bankId',
+          'paymentMethodId',
+          'cardId',
           'dateBasis',
         ]) {
           next.delete(key);

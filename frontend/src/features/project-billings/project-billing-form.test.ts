@@ -42,10 +42,12 @@ const billing = (overrides: Partial<ProjectBilling> = {}): ProjectBilling =>
     project: {
       id: 'project',
       name: 'Obra Alfa',
-      clientName: 'Cliente Alfa',
+      client: { id: 'client', name: 'Cliente Alfa' },
       status: 'ACTIVE',
     },
     bank: null,
+    paymentMethodId: null,
+    paymentMethod: null,
     effectiveStatus: 'OVERDUE',
     ...overrides,
   }) as ProjectBilling;
@@ -83,15 +85,11 @@ describe('formulário da fatura', () => {
     assert.equal(previewNet(values), null);
   });
 
-  it('exige data e banco juntos e recusa data futura', () => {
+  it('exige data quando marcada como paga e recusa data futura', () => {
     const paid = filled({ paid: true });
     assert.equal(
       projectBillingFormValidation.paymentDate(null, paid),
-      'Informe a data do pagamento junto com o banco',
-    );
-    assert.equal(
-      projectBillingFormValidation.bankId(null, paid),
-      'Informe o banco junto com a data do pagamento',
+      'Informe a data do pagamento',
     );
     assert.equal(
       projectBillingFormValidation.paymentDate('2999-01-01', paid),
@@ -101,7 +99,10 @@ describe('formulário da fatura', () => {
       projectBillingFormValidation.paymentDate(todayIsoDate(), paid),
       null,
     );
-    assert.equal(projectBillingFormValidation.bankId(null, filled()), null);
+    assert.equal(
+      projectBillingFormValidation.paymentDate(null, filled()),
+      null,
+    );
   });
 
   it('monta o cadastro com percentual e pagamento só quando marcado', () => {
@@ -111,8 +112,8 @@ describe('formulário da fatura', () => {
           retainage: '5',
           paid: true,
           paymentDate: '2026-06-20',
-          bankId: 'bank',
         }),
+        { paymentMethodId: 'pix', bankId: 'bank' },
       ),
       {
         number: 'FAT-10',
@@ -122,12 +123,14 @@ describe('formulário da fatura', () => {
         dueDate: '2026-06-15',
         retainagePercent: '5',
         paymentDate: '2026-06-20',
+        paymentMethodId: 'pix',
         bankId: 'bank',
       },
     );
-    const unpaid = buildCreatePayload(
-      filled({ paymentDate: '2026-06-20', bankId: 'bank' }),
-    );
+    const unpaid = buildCreatePayload(filled({ paymentDate: '2026-06-20' }), {
+      paymentMethodId: 'pix',
+      bankId: 'bank',
+    });
     assert.equal('paymentDate' in unpaid, false);
     assert.equal('retainageAmount' in unpaid, false);
   });
@@ -161,6 +164,7 @@ describe('formulário da fatura', () => {
       '500,00',
       '9500,00',
     ]);
-    assert.equal(row[10], 'Vencida');
+    assert.equal(row[9], '');
+    assert.equal(row[11], 'Vencida');
   });
 });

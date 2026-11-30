@@ -11,12 +11,13 @@ import {
   MaxLength,
   ValidateNested,
 } from 'class-validator';
+import { OptionalPaymentDetailsDto } from '../../payment/payment-details.dto';
 import { BillFieldsDto, MONEY_PATTERN, trimmed } from './create-bill.dto';
 
 export const MIN_INSTALLMENTS = 1;
 export const MAX_INSTALLMENTS = 60;
 
-export class InstallmentDto {
+export class InstallmentDto extends OptionalPaymentDetailsDto {
   @Transform(trimmed)
   @IsString({ message: 'Rótulo do boleto deve ser um texto' })
   @IsNotEmpty({ message: 'Rótulo do boleto é obrigatório' })

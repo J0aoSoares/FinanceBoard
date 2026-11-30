@@ -1,6 +1,13 @@
-import { Alert, Group, SegmentedControl, Stack, Text } from '@mantine/core';
+import {
+  Alert,
+  Group,
+  SegmentedControl,
+  Stack,
+  Switch,
+  Text,
+} from '@mantine/core';
 import { IconAlertTriangle } from '@tabler/icons-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useCashflowReport } from '../../hooks/use-reports';
 import { useReportFilters } from '../../hooks/use-report-filters';
 import { ApiError } from '../../lib/http';
@@ -8,6 +15,7 @@ import { formatMonth } from '../../lib/date';
 import { csvMoney, downloadCsv, reportFileName } from '../../lib/csv';
 import type { CashflowReport } from '../../api/types';
 import { CashflowChart, type InflowMode } from './CashflowChart';
+import { CashflowMethodTable } from './CashflowMethodTable';
 import { CashflowTable } from './CashflowTable';
 import { ReportEmptyState } from './ReportEmptyState';
 import { ReportHeader } from './ReportHeader';
@@ -49,9 +57,19 @@ const hasMovement = (report: CashflowReport) =>
 export function CashflowReportPage() {
   const { filters, periodError } = useReportFilters();
   const [inflowMode, setInflowMode] = useState<InflowMode>('net');
+  const [byMethod, setByMethod] = useState(false);
+  const cashRegime = filters?.regime === 'cash';
+  const groupByMethod = byMethod && cashRegime;
+  const cashflowFilters = useMemo(
+    () =>
+      filters && groupByMethod
+        ? { ...filters, groupBy: 'paymentMethod' as const }
+        : filters,
+    [filters, groupByMethod],
+  );
 
   const { data, isLoading, isError, error, isFetching } =
-    useCashflowReport(filters);
+    useCashflowReport(cashflowFilters);
 
   const handleExport = () => {
     if (!data) {
@@ -114,6 +132,24 @@ export function CashflowReportPage() {
 
           <CashflowChart months={data.months} inflowMode={inflowMode} />
           <CashflowTable report={data} />
+
+          <Switch
+            label="Agrupar por forma de pagamento"
+            description={
+              cashRegime
+                ? 'Mostra entradas e saídas de cada forma no período'
+                : 'Disponível no regime de caixa: em competência o que está em aberto ainda não tem forma'
+            }
+            disabled={!cashRegime}
+            checked={groupByMethod}
+            onChange={(event) => setByMethod(event.currentTarget.checked)}
+          />
+          {groupByMethod && data.byPaymentMethod && (
+            <CashflowMethodTable
+              rows={data.byPaymentMethod}
+              totals={data.totals}
+            />
+          )}
 
           {isFetching && (
             <Text size="xs" c="dimmed">

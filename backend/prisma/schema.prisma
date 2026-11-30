@@ -17,6 +17,31 @@ enum PaymentStatus {
   PAID
 }
 
+enum PaymentMethodType {
+  BANK_SLIP
+  PIX
+  TRANSFER
+  CREDIT_CARD
+  DEBIT_CARD
+  CASH
+  AUTO_DEBIT
+  CHECK
+}
+
+enum CardType {
+  CREDIT
+  DEBIT
+}
+
+enum CardBrand {
+  VISA
+  MASTERCARD
+  ELO
+  AMEX
+  HIPERCARD
+  OTHER
+}
+
 enum TaxType {
   INSS
   ISS
@@ -35,6 +60,7 @@ model Company {
   receivables       Receivable[]
   projectBillings   ProjectBilling[]
   retainageReleases RetainageRelease[]
+  cards             Card[]
 
   @@map("companies")
 }
@@ -176,18 +202,29 @@ model Bill {
   dueDate           DateTime
   paymentDate       DateTime?
   status            PaymentStatus @default(PENDING)
+  cardInstallments  Int?
+  checkNumber       String?
+  paymentNote       String?
 
-  companyId  String
-  projectId  String?
-  categoryId String
-  supplierId String
-  groupId    String?
+  companyId              String
+  projectId              String?
+  categoryId             String
+  supplierId             String
+  groupId                String?
+  plannedPaymentMethodId String?
+  paymentMethodId        String?
+  bankId                 String?
+  cardId                 String?
 
-  company  Company    @relation(fields: [companyId], references: [id])
-  project  Project?   @relation(fields: [projectId], references: [id])
-  category Category   @relation(fields: [categoryId], references: [id])
-  supplier Supplier   @relation(fields: [supplierId], references: [id])
-  group    BillGroup? @relation(fields: [groupId], references: [id])
+  company              Company        @relation(fields: [companyId], references: [id])
+  project              Project?       @relation(fields: [projectId], references: [id])
+  category             Category       @relation(fields: [categoryId], references: [id])
+  supplier             Supplier       @relation(fields: [supplierId], references: [id])
+  group                BillGroup?     @relation(fields: [groupId], references: [id])
+  plannedPaymentMethod PaymentMethod? @relation("BillPlannedPaymentMethod", fields: [plannedPaymentMethodId], references: [id], onDelete: Restrict)
+  paymentMethod        PaymentMethod? @relation("BillPaymentMethod", fields: [paymentMethodId], references: [id], onDelete: Restrict)
+  bank                 Bank?          @relation(fields: [bankId], references: [id], onDelete: Restrict)
+  card                 Card?          @relation(fields: [cardId], references: [id], onDelete: Restrict)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -199,6 +236,9 @@ model Bill {
   @@index([projectId])
   @@index([categoryId])
   @@index([supplierId])
+  @@index([paymentMethodId])
+  @@index([bankId])
+  @@index([cardId])
   @@map("bills")
 }
 
@@ -213,14 +253,20 @@ model Receivable {
   dueDate     DateTime
   receiptDate DateTime?
   status      PaymentStatus @default(PENDING)
+  checkNumber String?
+  paymentNote String?
 
-  companyId String
-  projectId String?
-  clientId  String
+  companyId       String
+  projectId       String?
+  clientId        String
+  paymentMethodId String?
+  bankId          String?
 
-  company Company  @relation(fields: [companyId], references: [id])
-  project Project? @relation(fields: [projectId], references: [id])
-  client  Client   @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  company       Company        @relation(fields: [companyId], references: [id])
+  project       Project?       @relation(fields: [projectId], references: [id])
+  client        Client         @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  paymentMethod PaymentMethod? @relation(fields: [paymentMethodId], references: [id], onDelete: Restrict)
+  bank          Bank?          @relation(fields: [bankId], references: [id], onDelete: Restrict)
 
   withholdings ReceivableWithholding[]
 
@@ -233,6 +279,8 @@ model Receivable {
   @@index([companyId, competence])
   @@index([projectId])
   @@index([clientId])
+  @@index([paymentMethodId])
+  @@index([bankId])
   @@map("receivables")
 }
 
@@ -258,8 +306,52 @@ model Bank {
 
   projectBillings   ProjectBilling[]
   retainageReleases RetainageRelease[]
+  bills             Bill[]
+  receivables       Receivable[]
+  cards             Card[]
 
   @@map("banks")
+}
+
+model PaymentMethod {
+  id        String            @id @default(cuid())
+  name      String
+  type      PaymentMethodType @unique
+  isActive  Boolean           @default(true)
+  sortOrder Int
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  plannedBills      Bill[]             @relation("BillPlannedPaymentMethod")
+  bills             Bill[]             @relation("BillPaymentMethod")
+  receivables       Receivable[]
+  projectBillings   ProjectBilling[]
+  retainageReleases RetainageRelease[]
+
+  @@map("payment_methods")
+}
+
+model Card {
+  id             String    @id @default(cuid())
+  nickname       String
+  brand          CardBrand
+  lastFourDigits String    @db.Char(4)
+  type           CardType
+  isActive       Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  companyId    String
+  issuerBankId String
+
+  company    Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  issuerBank Bank    @relation(fields: [issuerBankId], references: [id], onDelete: Restrict)
+
+  bills Bill[]
+
+  @@unique([companyId, type, lastFourDigits])
+  @@index([issuerBankId])
+  @@map("cards")
 }
 
 model ProjectBilling {
@@ -271,14 +363,18 @@ model ProjectBilling {
   netAmount        Decimal   @db.Decimal(12, 2)
   dueDate          DateTime
   paymentDate      DateTime?
+  checkNumber      String?
+  paymentNote      String?
 
-  companyId String
-  projectId String
-  bankId    String?
+  companyId       String
+  projectId       String
+  bankId          String?
+  paymentMethodId String?
 
-  company Company @relation(fields: [companyId], references: [id])
-  project Project @relation(fields: [projectId], references: [id])
-  bank    Bank?   @relation(fields: [bankId], references: [id], onDelete: Restrict)
+  company       Company        @relation(fields: [companyId], references: [id])
+  project       Project        @relation(fields: [projectId], references: [id])
+  bank          Bank?          @relation(fields: [bankId], references: [id], onDelete: Restrict)
+  paymentMethod PaymentMethod? @relation(fields: [paymentMethodId], references: [id], onDelete: Restrict)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -288,27 +384,33 @@ model ProjectBilling {
   @@index([companyId, paymentDate])
   @@index([projectId])
   @@index([bankId])
+  @@index([paymentMethodId])
   @@map("project_billings")
 }
 
 model RetainageRelease {
-  id         String   @id @default(cuid())
-  amount     Decimal  @db.Decimal(12, 2)
-  returnDate DateTime
+  id          String   @id @default(cuid())
+  amount      Decimal  @db.Decimal(12, 2)
+  returnDate  DateTime
+  checkNumber String?
+  paymentNote String?
 
-  projectId String
-  companyId String
-  bankId    String
+  projectId       String
+  companyId       String
+  bankId          String?
+  paymentMethodId String?
 
-  project Project @relation(fields: [projectId], references: [id])
-  company Company @relation(fields: [companyId], references: [id])
-  bank    Bank    @relation(fields: [bankId], references: [id])
+  project       Project        @relation(fields: [projectId], references: [id])
+  company       Company        @relation(fields: [companyId], references: [id])
+  bank          Bank?          @relation(fields: [bankId], references: [id], onDelete: Restrict)
+  paymentMethod PaymentMethod? @relation(fields: [paymentMethodId], references: [id], onDelete: Restrict)
 
   createdAt DateTime @default(now())
 
   @@index([projectId, companyId])
   @@index([companyId, returnDate])
   @@index([bankId])
+  @@index([paymentMethodId])
   @@map("retainage_releases")
 }
 

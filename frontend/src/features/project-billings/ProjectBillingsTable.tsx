@@ -1,4 +1,5 @@
 import { MoneyText } from '../../components/display/MoneyText';
+import { PaymentMethodLabel } from '../../components/display/PaymentMethodLabel';
 import { StatusBadge } from '../../components/display/StatusBadge';
 import classes from '../../components/display/DataTable.module.css';
 import { useAuth } from '../../auth/use-auth';
@@ -62,7 +63,7 @@ export function ProjectBillingsTable({
             <th className={classes.numeric}>Caução</th>
             <th className={classes.numeric}>Líquido</th>
             <th>Pagamento</th>
-            <th>Banco</th>
+            <th>Forma</th>
             <th>Situação</th>
             {canWrite && <th className={classes.actions} />}
           </tr>
@@ -97,7 +98,13 @@ export function ProjectBillingsTable({
                 <MoneyText value={billing.netAmount} tone="inflow" strong />
               </td>
               <td>{formatDate(billing.paymentDate)}</td>
-              <td>{billing.bank?.name ?? '—'}</td>
+              <td>
+                <PaymentMethodLabel
+                  paid={billing.paymentDate !== null}
+                  method={billing.paymentMethod}
+                  detail={billing.bank?.name}
+                />
+              </td>
               <td>
                 <StatusBadge
                   status={billing.effectiveStatus}

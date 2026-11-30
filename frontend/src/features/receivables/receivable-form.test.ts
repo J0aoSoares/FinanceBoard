@@ -13,7 +13,7 @@ describe('formulário da NF de serviço', () => {
       ...emptyReceivableForm('company'),
       number: ' NFS-1 ',
       description: 'Consultoria',
-      clientName: ' Cliente Avulso ',
+      clientId: 'client',
       grossAmount: '1000.00',
       competence: '2026-08',
       issueDate: '2026-08-01',
@@ -23,7 +23,7 @@ describe('formulário da NF de serviço', () => {
     const payload = buildCreatePayload(values);
     assert.equal(payload.projectId, null);
     assert.equal(payload.number, 'NFS-1');
-    assert.equal(payload.clientName, 'Cliente Avulso');
+    assert.equal(payload.clientId, 'client');
   });
 });
 

@@ -9,6 +9,7 @@ import {
 } from '@tabler/icons-react';
 import { Fragment, useState } from 'react';
 import { MoneyText } from '../../components/display/MoneyText';
+import { PaymentMethodLabel } from '../../components/display/PaymentMethodLabel';
 import { StatusBadge } from '../../components/display/StatusBadge';
 import { useAuth } from '../../auth/use-auth';
 import { formatDate } from '../../lib/date';
@@ -111,7 +112,7 @@ export function BillsTable({
     });
 
   const total = sumMoney(bills.map((bill) => bill.amount));
-  const columnCount = canWrite ? 9 : 8;
+  const columnCount = canWrite ? 10 : 9;
 
   const billCells = (bill: Bill, child: boolean) => (
     <>
@@ -153,6 +154,14 @@ export function BillsTable({
       <td className={classes.numeric}>
         <MoneyText value={bill.amount} />
       </td>
+      <td>
+        <PaymentMethodLabel
+          paid={bill.status === 'PAID'}
+          method={bill.paymentMethod}
+          card={bill.card}
+          planned={bill.plannedPaymentMethod}
+        />
+      </td>
       <td className={classes.center}>
         <DigitableLineCopy line={bill.digitableLine} />
       </td>
@@ -184,6 +193,7 @@ export function BillsTable({
             <th>Emissão</th>
             <th>Vencimento</th>
             <th className={classes.numeric}>Valor</th>
+            <th>Forma</th>
             <th className={classes.center}>Documento</th>
             <th>Situação</th>
             {canWrite && <th />}
@@ -250,6 +260,7 @@ export function BillsTable({
                       no mês <MoneyText value={monthTotal} />
                     </span>
                   </td>
+                  <td />
                   <td />
                   <td>
                     <span className={classes.progressLabel}>

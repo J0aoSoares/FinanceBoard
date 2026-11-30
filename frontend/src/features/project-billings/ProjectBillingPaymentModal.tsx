@@ -1,12 +1,13 @@
-import { Button, Group, Modal, Stack, Text } from '@mantine/core';
+import { Button, Divider, Group, Modal, Stack, Text } from '@mantine/core';
 import { useState } from 'react';
-import { BankSelect } from '../../components/fields/BankSelect';
 import { DateField } from '../../components/fields/DateField';
 import { MoneyText } from '../../components/display/MoneyText';
 import { useRegisterProjectBillingPayment } from '../../hooks/use-project-billings';
 import { todayIsoDate } from '../../lib/date';
 import { compareMoney } from '../../lib/money';
 import type { ProjectBilling } from '../../api/types';
+import { PaymentDetailsFields } from '../payments/PaymentDetailsFields';
+import { usePaymentDetails } from '../payments/use-payment-details';
 
 interface ProjectBillingPaymentModalProps {
   billing: ProjectBilling;
@@ -18,7 +19,7 @@ export function ProjectBillingPaymentModal({
   onClose,
 }: ProjectBillingPaymentModalProps) {
   const [paymentDate, setPaymentDate] = useState<string | null>(todayIsoDate());
-  const [bankId, setBankId] = useState<string | null>(null);
+  const details = usePaymentDetails();
   const registerPayment = useRegisterProjectBillingPayment();
 
   const dateError = !paymentDate
@@ -29,11 +30,11 @@ export function ProjectBillingPaymentModal({
   const hasRetainage = compareMoney(billing.retainageAmount, '0.00') > 0;
 
   const submit = () => {
-    if (dateError || !paymentDate || !bankId) {
+    if (!details.attempt() || dateError || !paymentDate) {
       return;
     }
     registerPayment.mutate(
-      { id: billing.id, paymentDate, bankId },
+      { id: billing.id, paymentDate, details: details.build() },
       { onSuccess: () => onClose() },
     );
   };
@@ -72,12 +73,13 @@ export function ProjectBillingPaymentModal({
           onChange={setPaymentDate}
           error={dateError}
         />
-        <BankSelect
-          withAsterisk
-          clearable={false}
-          description="Banco em que o valor foi recebido"
-          value={bankId}
-          onChange={setBankId}
+        <Divider />
+        <PaymentDetailsFields
+          direction="inflow"
+          companyId={billing.companyId}
+          value={details.value}
+          onChange={details.onChange}
+          errors={details.errors}
         />
 
         <Group justify="flex-end" gap="xs">
@@ -91,7 +93,7 @@ export function ProjectBillingPaymentModal({
           <Button
             onClick={submit}
             loading={registerPayment.isPending}
-            disabled={Boolean(dateError) || !bankId}
+            disabled={Boolean(dateError)}
           >
             Confirmar pagamento
           </Button>

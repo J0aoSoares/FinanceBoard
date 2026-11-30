@@ -14,13 +14,14 @@ import {
 import { useForm } from '@mantine/form';
 import { useState } from 'react';
 import { IconInfoCircle } from '@tabler/icons-react';
-import { BankSelect } from '../../components/fields/BankSelect';
 import { CompanySelect } from '../../components/fields/CompanySelect';
 import { DateField } from '../../components/fields/DateField';
 import { MoneyInput } from '../../components/fields/MoneyInput';
 import { ProjectSelect } from '../../components/fields/ProjectSelect';
 import { MoneyText } from '../../components/display/MoneyText';
 import { InlineProjectCreator } from '../projects/InlineProjectCreator';
+import { PaymentDetailsFields } from '../payments/PaymentDetailsFields';
+import { usePaymentDetails } from '../payments/use-payment-details';
 import {
   useCreateProjectBilling,
   useUpdateProjectBilling,
@@ -65,6 +66,7 @@ export function ProjectBillingFormModal({
   });
 
   const [newProjectName, setNewProjectName] = useState<string | null>(null);
+  const paymentDetails = usePaymentDetails();
   const values = form.getValues();
   const isEditing = billing !== null;
   const amountLocked = isEditing && billing.paymentDate !== null;
@@ -84,7 +86,6 @@ export function ProjectBillingFormModal({
     }
     if (!paid) {
       form.clearFieldError('paymentDate');
-      form.clearFieldError('bankId');
     }
   };
 
@@ -100,7 +101,16 @@ export function ProjectBillingFormModal({
         { onSuccess },
       );
     } else {
-      createBilling.mutate(buildCreatePayload(submitted), { onSuccess });
+      if (submitted.paid && !paymentDetails.attempt()) {
+        return;
+      }
+      createBilling.mutate(
+        buildCreatePayload(
+          submitted,
+          submitted.paid ? paymentDetails.build() : null,
+        ),
+        { onSuccess },
+      );
     }
   };
 
@@ -253,11 +263,13 @@ export function ProjectBillingFormModal({
                       {...form.getInputProps('paymentDate')}
                     />
                   </Grid.Col>
-                  <Grid.Col span={{ base: 12, sm: 6 }}>
-                    <BankSelect
-                      withAsterisk
-                      clearable={false}
-                      {...form.getInputProps('bankId')}
+                  <Grid.Col span={12}>
+                    <PaymentDetailsFields
+                      direction="inflow"
+                      companyId={values.companyId}
+                      value={paymentDetails.value}
+                      onChange={paymentDetails.onChange}
+                      errors={paymentDetails.errors}
                     />
                   </Grid.Col>
                 </Grid>

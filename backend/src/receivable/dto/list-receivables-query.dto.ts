@@ -24,6 +24,10 @@ export class ListReceivablesQueryDto {
   clientId?: string;
 
   @IsOptional()
+  @IsString({ message: 'Forma de pagamento deve ser um identificador válido' })
+  paymentMethodId?: string;
+
+  @IsOptional()
   @IsEnum(BillStatusFilter, {
     message: 'Status deve ser PENDING, PAID ou OVERDUE',
   })

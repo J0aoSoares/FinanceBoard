@@ -7,10 +7,11 @@ import {
   Matches,
 } from 'class-validator';
 import { MONEY_PATTERN, trimmed } from '../../bill/dto/create-bill.dto';
+import { OptionalPaymentDetailsDto } from '../../payment/payment-details.dto';
 
 export const PERCENT_PATTERN = /^\d{1,2}(\.\d{1,2})?$/;
 
-export class CreateProjectBillingDto {
+export class CreateProjectBillingDto extends OptionalPaymentDetailsDto {
   @Transform(trimmed)
   @IsString({ message: 'Número da fatura deve ser um texto' })
   @IsNotEmpty({ message: 'Número da fatura é obrigatório' })
@@ -56,8 +57,4 @@ export class CreateProjectBillingDto {
     { message: 'Data de pagamento deve estar no formato aaaa-mm-dd' },
   )
   paymentDate?: string;
-
-  @IsOptional()
-  @IsString({ message: 'Banco deve ser um identificador válido' })
-  bankId?: string;
 }

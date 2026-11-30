@@ -10,6 +10,7 @@ import {
   createBaseFixtures,
   installmentsPayload,
   receivablePayload,
+  CASH,
 } from './helpers/fixtures';
 
 describe('Relatórios (/reports)', () => {
@@ -44,7 +45,7 @@ describe('Relatórios (/reports)', () => {
       .expect(201);
     await server()
       .post(`/bills/${avulsaPaga.body.id}/payment`)
-      .send({ paymentDate: '2026-07-03' })
+      .send({ paymentDate: '2026-07-03', ...CASH })
       .expect(200);
 
     await server()
@@ -94,7 +95,7 @@ describe('Relatórios (/reports)', () => {
     parceladaIds = parcelada.body.map((bill: { id: string }) => bill.id);
     await server()
       .post(`/bills/${parceladaIds[0]}/payment`)
-      .send({ paymentDate: '2026-07-26' })
+      .send({ paymentDate: '2026-07-26', ...CASH })
       .expect(200);
 
     const recebivel = await server()
@@ -109,7 +110,7 @@ describe('Relatórios (/reports)', () => {
       .expect(201);
     await server()
       .post(`/receivables/${recebivel.body.id}/receipt`)
-      .send({ receiptDate: '2026-07-15' })
+      .send({ receiptDate: '2026-07-15', ...CASH })
       .expect(200);
 
     const createNote = async (
@@ -123,7 +124,7 @@ describe('Relatórios (/reports)', () => {
       if (receiptDate) {
         await server()
           .post(`/receivables/${note.body.id}/receipt`)
-          .send({ receiptDate })
+          .send({ receiptDate, ...CASH })
           .expect(200);
       }
     };
@@ -301,7 +302,7 @@ describe('Relatórios (/reports)', () => {
     it('boleto pago conta no mês do próprio pagamento em caixa', async () => {
       await server()
         .post(`/bills/${parceladaIds[1]}/payment`)
-        .send({ paymentDate: '2026-09-02' })
+        .send({ paymentDate: '2026-09-02', ...CASH })
         .expect(200);
 
       const response = await server()

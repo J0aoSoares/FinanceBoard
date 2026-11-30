@@ -5,6 +5,7 @@ import {
   deleteBill,
   deleteBillGroup,
   findBillDuplicates,
+  getBillPaymentMethodTotals,
   listBills,
   payBill,
   reversePayment,
@@ -15,6 +16,7 @@ import type {
   BillFilters,
   CreateBillInput,
   CreateInstallmentsInput,
+  PaymentDetailsInput,
   UpdateBillInput,
 } from '../api/types';
 import { notifyApiError, notifySuccess } from '../lib/notify';
@@ -23,6 +25,13 @@ export const useBills = (filters: BillFilters) =>
   useQuery({
     queryKey: ['bills', filters],
     queryFn: () => listBills(filters),
+    placeholderData: (previous) => previous,
+  });
+
+export const useBillPaymentMethodTotals = (filters: BillFilters) =>
+  useQuery({
+    queryKey: ['bills', 'payment-method-totals', filters],
+    queryFn: () => getBillPaymentMethodTotals(filters),
     placeholderData: (previous) => previous,
   });
 
@@ -93,8 +102,15 @@ export const useDeleteBill = () =>
 
 export const usePayBill = () =>
   useBillMutation(
-    ({ id, paymentDate }: { id: string; paymentDate: string }) =>
-      payBill(id, paymentDate),
+    ({
+      id,
+      paymentDate,
+      details,
+    }: {
+      id: string;
+      paymentDate: string;
+      details: PaymentDetailsInput;
+    }) => payBill(id, paymentDate, details),
     'Pagamento registrado.',
     'Não foi possível registrar o pagamento',
   );

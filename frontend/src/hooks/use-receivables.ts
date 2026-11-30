@@ -3,7 +3,7 @@ import {
   createReceivable,
   deleteReceivable,
   getProjectBillingSummary,
-  listClientNames,
+  getReceivablePaymentMethodTotals,
   listReceivables,
   registerReceipt,
   removeReceipt,
@@ -11,6 +11,7 @@ import {
 } from '../api/receivables';
 import type {
   CreateReceivableInput,
+  PaymentDetailsInput,
   ReceivableFilters,
   UpdateReceivableInput,
 } from '../api/types';
@@ -23,10 +24,11 @@ export const useReceivables = (filters: ReceivableFilters) =>
     placeholderData: (previous) => previous,
   });
 
-export const useClientNames = (companyId?: string) =>
+export const useReceivablePaymentMethodTotals = (filters: ReceivableFilters) =>
   useQuery({
-    queryKey: ['receivables', 'client-names', companyId ?? null],
-    queryFn: () => listClientNames(companyId),
+    queryKey: ['receivables', 'payment-method-totals', filters],
+    queryFn: () => getReceivablePaymentMethodTotals(filters),
+    placeholderData: (previous) => previous,
   });
 
 export const useProjectBillingSummary = (projectId: string) =>
@@ -76,8 +78,15 @@ export const useDeleteReceivable = () =>
 
 export const useRegisterReceipt = () =>
   useReceivableMutation(
-    ({ id, receiptDate }: { id: string; receiptDate: string }) =>
-      registerReceipt(id, receiptDate),
+    ({
+      id,
+      receiptDate,
+      details,
+    }: {
+      id: string;
+      receiptDate: string;
+      details: PaymentDetailsInput;
+    }) => registerReceipt(id, receiptDate, details),
     'Recebimento registrado.',
     'Não foi possível registrar o recebimento',
   );

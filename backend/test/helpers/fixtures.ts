@@ -72,6 +72,19 @@ export async function createBaseFixtures(
   };
 }
 
+export const PAYMENT_METHOD_IDS = {
+  BANK_SLIP: 'payment_method_bank_slip',
+  PIX: 'payment_method_pix',
+  TRANSFER: 'payment_method_transfer',
+  CREDIT_CARD: 'payment_method_credit_card',
+  DEBIT_CARD: 'payment_method_debit_card',
+  CASH: 'payment_method_cash',
+  AUTO_DEBIT: 'payment_method_auto_debit',
+  CHECK: 'payment_method_check',
+};
+
+export const CASH = { paymentMethodId: PAYMENT_METHOD_IDS.CASH };
+
 export function dateFromToday(days: number) {
   const date = new Date();
   date.setUTCHours(0, 0, 0, 0);

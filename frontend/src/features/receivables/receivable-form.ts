@@ -20,7 +20,7 @@ export interface WithholdingRow {
 export interface ReceivableFormValues {
   number: string;
   description: string;
-  clientName: string;
+  clientId: string | null;
   grossAmount: string;
   competence: Month | null;
   issueDate: string | null;
@@ -35,7 +35,7 @@ export const emptyReceivableForm = (
 ): ReceivableFormValues => ({
   number: '',
   description: '',
-  clientName: '',
+  clientId: null,
   grossAmount: '',
   competence: null,
   issueDate: null,
@@ -52,7 +52,7 @@ export const receivableToFormValues = (
   return {
     number: receivable.number ?? '',
     description: receivable.description,
-    clientName: receivable.clientName,
+    clientId: receivable.clientId,
     grossAmount: receivable.grossAmount,
     competence: competence ? monthOf(competence) : null,
     issueDate: apiDate(receivable.issueDate),
@@ -84,7 +84,7 @@ const required = (message: string) => (value: string | null) =>
 export const receivableFormValidation = {
   number: required('Número da NF é obrigatório'),
   description: required('Descrição do serviço é obrigatória'),
-  clientName: required('Tomador é obrigatório'),
+  clientId: required('Tomador é obrigatório'),
   companyId: required('Empresa emissora é obrigatória'),
   competence: required('Competência é obrigatória'),
   issueDate: required('Data de emissão é obrigatória'),
@@ -129,7 +129,7 @@ export function buildCreatePayload(
   return {
     number: values.number.trim(),
     description: values.description.trim(),
-    clientName: values.clientName.trim(),
+    clientId: values.clientId!,
     grossAmount: values.grossAmount,
     competence: values.competence!,
     issueDate: values.issueDate!,

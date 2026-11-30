@@ -36,7 +36,7 @@ import {
 } from './receivable-form';
 import { WithholdingsField } from './WithholdingsField';
 import { InlineProjectCreator } from '../projects/InlineProjectCreator';
-import { projectClientName } from '../clients/client-form';
+import { ClientSelect } from '../../components/fields/ClientSelect';
 
 interface ReceivableFormModalProps {
   receivable: Receivable | null;
@@ -56,10 +56,8 @@ export function ReceivableFormModal({
   const { data: projects } = useProjects();
 
   const [newProjectName, setNewProjectName] = useState<string | null>(null);
-  const clientOf = (projectId: string | null) => {
-    const project = projects?.find((item) => item.id === projectId);
-    return project ? projectClientName(project) : '';
-  };
+  const clientOf = (projectId: string | null) =>
+    projects?.find((item) => item.id === projectId)?.clientId ?? null;
 
   const form = useForm<ReceivableFormValues>({
     mode: 'controlled',
@@ -68,7 +66,7 @@ export function ReceivableFormModal({
       : {
           ...emptyReceivableForm(defaultCompanyId),
           projectId: defaultProjectId ?? null,
-          clientName: defaultProjectId ? clientOf(defaultProjectId) : '',
+          clientId: defaultProjectId ? clientOf(defaultProjectId) : null,
         },
     validate: receivableFormValidation,
     validateInputOnBlur: true,
@@ -86,10 +84,9 @@ export function ReceivableFormModal({
     projectProps.onChange(next);
     if (
       next !== null &&
-      (current.clientName.trim() === '' ||
-        current.clientName === previousClient)
+      (current.clientId === null || current.clientId === previousClient)
     ) {
-      form.setFieldValue('clientName', nextClient);
+      form.setFieldValue('clientId', nextClient);
     }
   };
 
@@ -148,11 +145,12 @@ export function ReceivableFormModal({
             </Grid.Col>
 
             <Grid.Col span={{ base: 12, sm: 6 }}>
-              <TextInput
+              <ClientSelect
                 label="Tomador"
                 description="Quem paga a NF"
                 withAsterisk
-                {...form.getInputProps('clientName')}
+                clearable={false}
+                {...form.getInputProps('clientId')}
               />
             </Grid.Col>
             <Grid.Col span={{ base: 12, sm: 6 }}>
@@ -174,7 +172,7 @@ export function ReceivableFormModal({
                   initialName={newProjectName}
                   onCancel={() => setNewProjectName(null)}
                   onCreated={(project) => {
-                    changeProject(project.id, projectClientName(project));
+                    changeProject(project.id, project.clientId);
                     setNewProjectName(null);
                   }}
                 />

@@ -10,6 +10,7 @@ import {
   createBaseFixtures,
   installmentsPayload,
   receivablePayload,
+  CASH,
 } from './helpers/fixtures';
 
 describe('Exclusão de lançamento pago', () => {
@@ -34,7 +35,7 @@ describe('Exclusão de lançamento pago', () => {
   it('recusa excluir boleto pago e exclui depois do estorno', async () => {
     const bill = await server()
       .post('/bills')
-      .send(billPayload(fixtures, { paymentDate: '2026-07-08' }))
+      .send(billPayload(fixtures, { paymentDate: '2026-07-08', ...CASH }))
       .expect(201);
 
     const refused = await server().delete(`/bills/${bill.body.id}`).expect(409);
@@ -55,7 +56,7 @@ describe('Exclusão de lançamento pago', () => {
       .expect(201);
     await server()
       .post(`/bills/${created.body[1].id}/payment`)
-      .send({ paymentDate: '2026-07-09' })
+      .send({ paymentDate: '2026-07-09', ...CASH })
       .expect(200);
 
     await server().delete(`/bills/${created.body[1].id}`).expect(409);
@@ -70,7 +71,7 @@ describe('Exclusão de lançamento pago', () => {
       .expect(201);
     await server()
       .post(`/receivables/${receivable.body.id}/receipt`)
-      .send({ receiptDate: '2026-07-05' })
+      .send({ receiptDate: '2026-07-05', ...CASH })
       .expect(200);
 
     const refused = await server()

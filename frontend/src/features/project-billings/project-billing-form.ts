@@ -1,10 +1,12 @@
 import {
   PROJECT_BILLING_STATUS_LABELS,
   type CreateProjectBillingInput,
+  type PaymentDetailsInput,
   type ProjectBilling,
   type UpdateProjectBillingInput,
 } from '../../api/types.ts';
 import { csvMoney, type CsvCell } from '../../lib/csv.ts';
+import { paymentMethodCsvLabel } from '../../lib/payment-methods.ts';
 import { apiDate, formatDate, todayIsoDate } from '../../lib/date.ts';
 import {
   compareMoney,
@@ -27,7 +29,6 @@ export interface ProjectBillingFormValues {
   dueDate: string | null;
   paid: boolean;
   paymentDate: string | null;
-  bankId: string | null;
 }
 
 export const emptyProjectBillingForm = (
@@ -43,7 +44,6 @@ export const emptyProjectBillingForm = (
   dueDate: null,
   paid: false,
   paymentDate: null,
-  bankId: null,
 });
 
 const trimPercent = (percent: string) =>
@@ -144,16 +144,12 @@ export const projectBillingFormValidation = {
       return null;
     }
     if (!value) {
-      return 'Informe a data do pagamento junto com o banco';
+      return 'Informe a data do pagamento';
     }
     return value > todayIsoDate()
       ? 'Data de pagamento não pode ser futura'
       : null;
   },
-  bankId: (value: string | null, values: ProjectBillingFormValues) =>
-    values.paid && !value
-      ? 'Informe o banco junto com a data do pagamento'
-      : null,
 };
 
 function retainageFields(values: ProjectBillingFormValues, editing: boolean) {
@@ -168,6 +164,7 @@ function retainageFields(values: ProjectBillingFormValues, editing: boolean) {
 
 export function buildCreatePayload(
   values: ProjectBillingFormValues,
+  payment: PaymentDetailsInput | null = null,
 ): CreateProjectBillingInput {
   return {
     number: values.number.trim(),
@@ -176,8 +173,8 @@ export function buildCreatePayload(
     amount: values.amount,
     dueDate: values.dueDate!,
     ...retainageFields(values, false),
-    ...(values.paid && values.paymentDate && values.bankId
-      ? { paymentDate: values.paymentDate, bankId: values.bankId }
+    ...(values.paid && values.paymentDate && payment
+      ? { paymentDate: values.paymentDate, ...payment }
       : {}),
   };
 }
@@ -211,6 +208,7 @@ export function projectBillingsCsvRows(
       'Caução',
       'Líquido',
       'Pagamento',
+      'Forma',
       'Banco',
       'Situação',
     ],
@@ -224,6 +222,7 @@ export function projectBillingsCsvRows(
       csvMoney(billing.retainageAmount),
       csvMoney(billing.netAmount),
       billing.paymentDate ? formatDate(billing.paymentDate) : '',
+      billing.paymentDate ? paymentMethodCsvLabel(billing.paymentMethod) : '',
       billing.bank?.name ?? '',
       PROJECT_BILLING_STATUS_LABELS[billing.effectiveStatus],
     ]),

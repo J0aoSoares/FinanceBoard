@@ -11,6 +11,7 @@ import {
   emptyBillForm,
   generateRows,
   groupDeleteBlockedReason,
+  hasPaidInstallment,
   nextRow,
   nfIdentityChanged,
   totalDifference,
@@ -302,10 +303,73 @@ describe('formulário da NF de boletos', () => {
       companyId: 'company',
       categoryId: 'category',
       supplierId: 'supplier',
+      plannedPaymentMethodId: null,
       amount: '99.90',
       dueDate: '2026-02-10',
       digitableLine: null,
     });
+  });
+
+  it('forma prevista diferente de boleto descarta a linha digitável', () => {
+    const values = filled({
+      plannedPaymentMethodId: 'card',
+      hideDigitableLine: true,
+      installments: [
+        {
+          label: '1',
+          dueDate: '2026-02-10',
+          amount: '99.90',
+          digitableLine: '00190000090123456789701234567897715510000560000',
+          paid: false,
+          paymentDate: null,
+        },
+      ],
+    });
+    const created = buildInstallmentsPayload(values);
+    assert.equal(created.plannedPaymentMethodId, 'card');
+    assert.equal('digitableLine' in created.installments[0], false);
+    assert.equal(buildUpdatePayload(values).digitableLine, null);
+    assert.equal(
+      billFormValidation.installments.digitableLine('123', values),
+      null,
+    );
+  });
+
+  it('boleto já pago leva a forma de pagamento junto com a data', () => {
+    const values = filled({
+      installments: [
+        {
+          label: '1',
+          dueDate: '2026-02-10',
+          amount: '50.00',
+          digitableLine: '',
+          paid: true,
+          paymentDate: '2026-02-05',
+        },
+        {
+          label: '2',
+          dueDate: '2026-03-10',
+          amount: '50.00',
+          digitableLine: '',
+          paid: false,
+          paymentDate: null,
+        },
+      ],
+    });
+    assert.equal(hasPaidInstallment(values), true);
+    const payload = buildInstallmentsPayload(values, {
+      paymentMethodId: 'pix',
+      bankId: 'bank',
+    });
+    assert.deepEqual(payload.installments[0], {
+      label: '1',
+      dueDate: '2026-02-10',
+      amount: '50.00',
+      paymentDate: '2026-02-05',
+      paymentMethodId: 'pix',
+      bankId: 'bank',
+    });
+    assert.equal('paymentMethodId' in payload.installments[1], false);
   });
 });
 

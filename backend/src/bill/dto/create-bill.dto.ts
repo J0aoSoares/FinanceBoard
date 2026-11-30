@@ -6,6 +6,8 @@ import {
   IsString,
   Matches,
 } from 'class-validator';
+import { IntersectionType } from '@nestjs/mapped-types';
+import { OptionalPaymentDetailsDto } from '../../payment/payment-details.dto';
 
 export const trimmed = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -55,9 +57,16 @@ export class BillFieldsDto {
   @IsString({ message: 'Fornecedor deve ser um identificador válido' })
   @IsNotEmpty({ message: 'Fornecedor é obrigatório' })
   supplierId!: string;
+
+  @Transform(blankToNull)
+  @IsOptional()
+  @IsString({
+    message: 'Forma de pagamento prevista deve ser um identificador válido',
+  })
+  plannedPaymentMethodId?: string | null;
 }
 
-export class CreateBillDto extends BillFieldsDto {
+class BillValuesDto extends BillFieldsDto {
   @Matches(MONEY_PATTERN, {
     message: 'Valor deve ser um número decimal com até 2 casas, ex: "1234.56"',
   })
@@ -80,3 +89,8 @@ export class CreateBillDto extends BillFieldsDto {
   )
   paymentDate?: string;
 }
+
+export class CreateBillDto extends IntersectionType(
+  BillValuesDto,
+  OptionalPaymentDetailsDto,
+) {}

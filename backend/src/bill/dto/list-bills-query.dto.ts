@@ -35,6 +35,14 @@ export class ListBillsQueryDto {
   supplierId?: string;
 
   @IsOptional()
+  @IsString({ message: 'Forma de pagamento deve ser um identificador válido' })
+  paymentMethodId?: string;
+
+  @IsOptional()
+  @IsString({ message: 'Cartão deve ser um identificador válido' })
+  cardId?: string;
+
+  @IsOptional()
   @IsEnum(BillStatusFilter, {
     message: 'Status deve ser PENDING, PAID ou OVERDUE',
   })
