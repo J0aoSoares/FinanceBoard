@@ -63,7 +63,7 @@ export function ClientsPage() {
       header: 'Cliente',
       render: (client) => (
         <>
-          <Anchor component={Link} to={`/clients/${client.id}`} fw={500}>
+          <Anchor component={Link} to={`/clients/${client.id}`}>
             {client.name}
           </Anchor>
           {client.tradeName && (

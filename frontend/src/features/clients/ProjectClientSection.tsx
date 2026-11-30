@@ -140,7 +140,7 @@ export function ProjectClientSection({
         </Group>
       ) : (
         <Group justify="space-between" align="center">
-          <Text size="sm" fw={600}>
+          <Text size="sm" fw={700}>
             Novo cliente
           </Text>
           <Button
@@ -158,7 +158,7 @@ export function ProjectClientSection({
       {client.draft && (
         <div className={classes.section}>
           <Stack gap="xs">
-            <Text size="sm" fw={600}>
+            <Text size="sm" fw={700}>
               Detalhes do cliente
             </Text>
             <Text size="xs" c="dimmed">

@@ -269,7 +269,7 @@ export function ClientDetailsFields({
 
       <Stack gap="xs">
         <Group justify="space-between">
-          <Text size="sm" fw={600}>
+          <Text size="sm" fw={700}>
             Contatos
           </Text>
           <Button

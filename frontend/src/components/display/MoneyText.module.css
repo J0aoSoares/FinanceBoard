@@ -1,5 +1,4 @@
 .value {
-  font-family: var(--fb-font-mono);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   color: var(--fb-text);
@@ -18,5 +17,5 @@
 }
 
 .strong {
-  font-weight: 600;
+  font-weight: var(--fb-weight-bold);
 }

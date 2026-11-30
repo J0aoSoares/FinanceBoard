@@ -12,9 +12,8 @@
   max-width: 24rem;
   padding: var(--fb-space-xl);
   background-color: var(--fb-surface);
-  border: 1px solid var(--fb-border);
+  border: var(--fb-border-width) solid var(--fb-border);
   border-radius: var(--fb-radius-lg);
-  box-shadow: var(--fb-shadow-md);
 }
 
 .brand {
@@ -22,19 +21,18 @@
   align-items: center;
   justify-content: center;
   gap: var(--fb-space-xs);
-  font-size: var(--fb-font-size-xl);
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-size: var(--fb-font-size-xxl);
+  font-weight: var(--fb-weight-bold);
   color: var(--fb-text);
 }
 
 .brandMark {
-  color: var(--fb-brand);
+  color: var(--fb-text);
 }
 
 .subtitle {
   margin: 0;
   text-align: center;
-  font-size: var(--fb-font-size-sm);
+  font-size: var(--fb-font-size-md);
   color: var(--fb-text-muted);
 }

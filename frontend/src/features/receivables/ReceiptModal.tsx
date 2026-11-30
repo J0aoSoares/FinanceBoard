@@ -33,7 +33,7 @@ export function ReceiptModal({ receivable, onClose }: ReceiptModalProps) {
     <Modal opened onClose={onClose} title="Registrar recebimento" centered>
       <Stack gap="md">
         <Stack gap={2}>
-          <Text size="sm" fw={500}>
+          <Text size="sm">
             {receivableLabel(receivable)} — {receivable.client.name}
           </Text>
           <Text size="xs" c="dimmed">

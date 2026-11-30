@@ -1,10 +1,10 @@
 .trigger {
   display: flex;
   align-items: center;
-  border-radius: 100%;
+  border-radius: var(--fb-radius-round);
 }
 
 .trigger:focus-visible {
-  outline: 2px solid var(--fb-brand);
+  outline: var(--fb-focus-ring);
   outline-offset: 2px;
 }

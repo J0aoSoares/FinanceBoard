@@ -89,9 +89,7 @@ export function RetainageReleaseModal({
     >
       <Stack gap="md">
         <Stack gap={2}>
-          <Text size="sm" fw={500}>
-            {projectName}
-          </Text>
+          <Text size="sm">{projectName}</Text>
           <Text size="xs" c="dimmed">
             Saldo de caução a receber
           </Text>

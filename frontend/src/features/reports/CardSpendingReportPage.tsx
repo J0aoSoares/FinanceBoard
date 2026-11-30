@@ -230,11 +230,11 @@ export function CardSpendingReportPage() {
             </Text>
           </Group>
           {data.cards.map((row) => (
-            <Paper key={row.card.id} withBorder radius="md" p="sm">
+            <Paper key={row.card.id} py="sm">
               <Stack gap="xs">
                 <Group justify="space-between" align="flex-start">
                   <Stack gap={0}>
-                    <Text fw={600}>{cardLabel(row.card)}</Text>
+                    <Text fw={700}>{cardLabel(row.card)}</Text>
                     <Text size="xs" c="dimmed">
                       {CARD_BRAND_LABELS[row.card.brand]} ·{' '}
                       {row.card.issuerBank.name} · {row.card.company.legalName}

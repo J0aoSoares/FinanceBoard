@@ -54,7 +54,7 @@ export function RetainageSection({
   return (
     <Stack gap="xs">
       <Group justify="space-between" align="center">
-        <Text fw={600}>Caução</Text>
+        <Text fw={700}>Caução</Text>
         {canWrite && (
           <Tooltip
             label="Não há caução retida a receber nesta obra"

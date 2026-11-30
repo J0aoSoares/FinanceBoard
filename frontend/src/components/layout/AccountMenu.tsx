@@ -34,7 +34,12 @@ export function AccountMenu() {
       <Menu position="bottom-end" withinPortal shadow="md" width={240}>
         <Menu.Target>
           <UnstyledButton className={classes.trigger} aria-label="Sua conta">
-            <Avatar size={28} radius="xl" color="blue" variant="light">
+            <Avatar
+              size={28}
+              radius="var(--fb-radius-round)"
+              color="blue"
+              variant="light"
+            >
               {initials(user.name)}
             </Avatar>
           </UnstyledButton>
@@ -42,7 +47,7 @@ export function AccountMenu() {
 
         <Menu.Dropdown>
           <Stack gap={4} px="sm" py="xs">
-            <Text size="sm" fw={600} lh={1.3}>
+            <Text size="sm" fw={700} lh={1.3}>
               {user.name}
             </Text>
             <Text size="xs" c="dimmed" lh={1.3}>

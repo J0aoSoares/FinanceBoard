@@ -1,9 +1,38 @@
 .subnav {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem;
-  padding: 0.25rem;
-  background-color: var(--fb-surface-sunken);
-  border: 1px solid var(--fb-border);
-  border-radius: var(--fb-radius-md);
+  border-bottom: var(--fb-border-width) solid var(--fb-border);
+}
+
+.subnav > a {
+  position: relative;
+  height: auto;
+  padding: var(--fb-space-sm) var(--fb-space-md);
+  font-size: var(--fb-font-size-md);
+  font-weight: var(--fb-weight-regular);
+  color: var(--fb-text-muted);
+  background-color: transparent;
+  border: none;
+  border-radius: 0;
+}
+
+.subnav > a:hover {
+  color: var(--fb-text);
+  background-color: var(--fb-surface-hover);
+}
+
+.subnav > a[data-variant='white'] {
+  font-weight: var(--fb-weight-bold);
+  color: var(--fb-text);
+}
+
+.subnav > a[data-variant='white']::after {
+  content: '';
+  position: absolute;
+  right: var(--fb-space-md);
+  bottom: 0;
+  left: var(--fb-space-md);
+  height: var(--fb-tab-indicator);
+  background-color: var(--fb-accent);
+  border-radius: var(--fb-radius-xs);
 }

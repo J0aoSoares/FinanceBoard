@@ -1,7 +1,7 @@
 .wrapper {
   max-height: 320px;
   overflow: auto;
-  border: 1px solid var(--fb-border);
+  border: var(--fb-border-width) solid var(--fb-border);
   border-radius: var(--fb-radius-sm);
 }
 
@@ -16,17 +16,17 @@
   z-index: 1;
   padding: var(--fb-space-xs) var(--fb-space-sm);
   font-size: var(--fb-font-size-xs);
-  font-weight: 600;
+  font-weight: var(--fb-weight-regular);
   text-align: left;
   color: var(--fb-text-muted);
   background-color: var(--fb-surface-sunken);
-  border-bottom: 1px solid var(--fb-border);
+  border-bottom: var(--fb-border-width) solid var(--fb-border);
 }
 
 .table td {
   padding: var(--fb-space-xs) var(--fb-space-sm);
   vertical-align: top;
-  border-bottom: 1px solid var(--fb-border);
+  border-bottom: var(--fb-border-width) solid var(--fb-border);
 }
 
 .table tbody tr:last-child td {
@@ -52,7 +52,7 @@
 
 .summaryError {
   border-radius: var(--fb-radius-sm);
-  background-color: var(--mantine-color-red-light);
+  background-color: var(--fb-danger-bg);
 }
 
 .payment {
@@ -65,6 +65,6 @@
 
 .generator {
   padding: var(--fb-space-sm);
-  border: 1px dashed var(--fb-border-strong);
+  border: var(--fb-border-width) dashed var(--fb-border-strong);
   border-radius: var(--fb-radius-sm);
 }

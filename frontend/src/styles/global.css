@@ -9,6 +9,7 @@ body {
   color: var(--fb-text);
   font-family: var(--fb-font-sans);
   font-size: var(--fb-font-size-md);
+  font-weight: var(--fb-weight-regular);
   line-height: var(--fb-line-height-normal);
   -webkit-font-smoothing: antialiased;
 }
@@ -19,8 +20,28 @@ body {
   box-sizing: border-box;
 }
 
+:focus-visible,
+.mantine-focus-auto:focus-visible,
+.mantine-focus-always:focus,
+.mantine-focus-always:focus-visible {
+  outline: var(--fb-focus-ring);
+  outline-offset: 2px;
+}
+
+::selection {
+  background-color: var(--fb-accent-subtle);
+}
+
 .fb-numeric {
-  font-family: var(--fb-font-mono);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
 }

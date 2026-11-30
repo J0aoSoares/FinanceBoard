@@ -6,7 +6,7 @@
   height: 100%;
   padding: 0 var(--fb-space-lg);
   background-color: var(--fb-surface);
-  border-bottom: 1px solid var(--fb-border);
+  border-bottom: var(--fb-border-width) solid var(--fb-border);
 }
 
 .brand {
@@ -14,13 +14,12 @@
   align-items: center;
   gap: var(--fb-space-xs);
   font-size: var(--fb-font-size-lg);
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-weight: var(--fb-weight-bold);
   color: var(--fb-text);
 }
 
 .brandMark {
-  color: var(--fb-brand);
+  color: var(--fb-text);
 }
 
 .main {

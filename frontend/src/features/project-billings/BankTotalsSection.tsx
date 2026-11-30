@@ -26,7 +26,7 @@ export function BankTotalsSection({
   return (
     <Stack gap={4}>
       <Group justify="space-between" align="baseline">
-        <Text fw={600} size="sm">
+        <Text fw={700} size="sm">
           Movimento por banco
         </Text>
         <Text size="xs" c="dimmed">

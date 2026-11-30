@@ -129,7 +129,7 @@ export function InstallmentsEditor({
   return (
     <Stack gap="sm">
       <Group justify="space-between" align="flex-end" wrap="wrap">
-        <Text fw={600} size="sm">
+        <Text fw={700} size="sm">
           {editing ? 'Boleto' : 'Boletos da NF'}
         </Text>
         {!editing && (

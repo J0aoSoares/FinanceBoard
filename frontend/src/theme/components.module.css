@@ -1,0 +1,90 @@
+.button {
+  font-weight: var(--fb-weight-bold);
+  transition:
+    background-color var(--fb-transition),
+    border-color var(--fb-transition),
+    color var(--fb-transition);
+}
+
+.button[data-variant='default'] {
+  color: var(--fb-text);
+  background-color: transparent;
+  border-color: var(--fb-border-strong);
+}
+
+.button[data-variant='default']:hover:not([data-disabled], :disabled) {
+  background-color: var(--fb-surface-hover);
+}
+
+.button[data-variant='subtle']:hover:not([data-disabled], :disabled) {
+  background-color: var(--fb-surface-hover);
+}
+
+.actionIcon {
+  transition:
+    background-color var(--fb-transition),
+    color var(--fb-transition);
+}
+
+.actionIcon[data-variant='subtle'],
+.actionIcon[data-variant='transparent'] {
+  color: var(--fb-text-muted);
+}
+
+.actionIcon[data-variant='subtle']:hover:not([data-disabled], :disabled) {
+  color: var(--fb-text);
+  background-color: var(--fb-surface-hover);
+}
+
+.actionIcon[data-variant='default'] {
+  color: var(--fb-text);
+  background-color: transparent;
+  border-color: var(--fb-border-strong);
+}
+
+.actionIcon[data-variant='default']:hover:not([data-disabled], :disabled) {
+  background-color: var(--fb-surface-hover);
+}
+
+.badge {
+  font-weight: var(--fb-weight-bold);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.alertTitle {
+  font-weight: var(--fb-weight-bold);
+}
+
+.input {
+  transition: border-color var(--fb-transition);
+}
+
+.modalContent {
+  background-color: var(--fb-surface-raised);
+  border: var(--fb-border-width) solid var(--fb-border);
+}
+
+.modalHeader {
+  background-color: var(--fb-surface-raised);
+}
+
+.modalTitle {
+  font-size: var(--fb-font-size-xl);
+  font-weight: var(--fb-weight-bold);
+  line-height: var(--fb-line-height-tight);
+}
+
+.dropdown {
+  background-color: var(--fb-surface-raised);
+  border: var(--fb-border-width) solid var(--fb-border);
+}
+
+.menuItem {
+  font-size: var(--fb-font-size-md);
+  transition: background-color var(--fb-transition);
+}
+
+.tooltip {
+  font-size: var(--fb-font-size-xs);
+}

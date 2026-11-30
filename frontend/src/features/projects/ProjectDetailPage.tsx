@@ -135,7 +135,6 @@ export function ProjectDetailPage() {
                 <Title order={3}>{project.name}</Title>
                 <Badge
                   variant="light"
-                  radius="xl"
                   color={project.status === 'ACTIVE' ? 'green' : 'gray'}
                 >
                   {PROJECT_STATUS_LABELS[project.status]}
@@ -149,7 +148,6 @@ export function ProjectDetailPage() {
                       <Anchor
                         component={Link}
                         to={`/clients/${project.client.id}`}
-                        fw={500}
                       >
                         {project.client.name}
                       </Anchor>
@@ -176,7 +174,7 @@ export function ProjectDetailPage() {
                 <Info label="Contato de referência na obra">
                   {project.referenceContact && (
                     <Stack gap={0}>
-                      <Text size="sm" fw={500}>
+                      <Text size="sm">
                         {project.referenceContact.name} ·{' '}
                         {CONTACT_ROLE_LABELS[project.referenceContact.role]}
                       </Text>
@@ -266,7 +264,7 @@ export function ProjectDetailPage() {
             </QueryBoundary>
 
             <Stack gap="xs">
-              <Text fw={600}>NFs de serviço emitidas</Text>
+              <Text fw={700}>NFs de serviço emitidas</Text>
               <QueryBoundary
                 isLoading={receivables.isLoading}
                 isError={receivables.isError}
@@ -282,7 +280,7 @@ export function ProjectDetailPage() {
             </Stack>
 
             <Stack gap="xs">
-              <Text fw={600}>Faturas emitidas</Text>
+              <Text fw={700}>Faturas emitidas</Text>
               <QueryBoundary
                 isLoading={billings.isLoading}
                 isError={billings.isError}

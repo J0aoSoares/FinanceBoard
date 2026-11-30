@@ -25,12 +25,16 @@ export function PaymentMethodTotalsPanel({
     return null;
   }
   return (
-    <Paper withBorder p="sm" radius="md">
+    <Paper
+      px="md"
+      py="sm"
+      style={{
+        borderBottom: 'var(--fb-border-width) solid var(--fb-border)',
+      }}
+    >
       <Stack gap="xs">
         <Group justify="space-between" align="center">
-          <Text size="sm" fw={500}>
-            {title}
-          </Text>
+          <Text size="sm">{title}</Text>
           <Text size="sm">
             Total{' '}
             <MoneyText value={totals.total} tone={tone} strong withSymbol />

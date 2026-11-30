@@ -1,7 +1,7 @@
 .label {
   display: inline-flex;
   align-items: center;
-  gap: 0.375rem;
+  gap: var(--fb-space-2xs);
   white-space: nowrap;
 }
 
@@ -21,6 +21,6 @@
 
 .detail {
   display: block;
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--fb-font-size-xs);
   color: var(--fb-text-muted);
 }

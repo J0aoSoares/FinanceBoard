@@ -318,7 +318,7 @@ export function BillFormModal({
 
           {paidAtCreation && (
             <Stack gap="xs">
-              <Text size="sm" fw={500}>
+              <Text size="sm">
                 Como os boletos marcados como pagos foram pagos
               </Text>
               <PaymentDetailsFields

@@ -17,9 +17,7 @@ export function WithholdingsField({ form }: WithholdingsFieldProps) {
   return (
     <Stack gap="xs">
       <Group justify="space-between" align="center">
-        <Text size="sm" fw={500}>
-          Retenções sofridas
-        </Text>
+        <Text size="sm">Retenções sofridas</Text>
         <Button
           size="compact-xs"
           variant="light"

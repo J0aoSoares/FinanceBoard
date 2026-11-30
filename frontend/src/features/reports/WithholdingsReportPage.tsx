@@ -71,7 +71,7 @@ function Section({
   return (
     <Stack gap={6}>
       <Group justify="space-between" align="center">
-        <Text fw={600} size="sm">
+        <Text fw={700} size="sm">
           {title}
         </Text>
         <Button

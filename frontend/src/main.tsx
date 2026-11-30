@@ -32,7 +32,7 @@ createRoot(document.getElementById('root')!).render(
     <MantineProvider
       theme={theme}
       cssVariablesResolver={cssVariablesResolver}
-      defaultColorScheme="auto"
+      defaultColorScheme="dark"
     >
       <DatesProvider settings={{ locale: 'pt-br', firstDayOfWeek: 0 }}>
         <ModalsProvider

@@ -15,7 +15,7 @@ export function CashflowMethodTable({
 }: CashflowMethodTableProps) {
   return (
     <Stack gap={4}>
-      <Text fw={600} size="sm">
+      <Text fw={700} size="sm">
         Entradas e saídas por forma de pagamento no período
       </Text>
       <div className={tableClasses.wrapper}>

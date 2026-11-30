@@ -9,7 +9,7 @@ const schemeAware = {
   '--mantine-color-default-color': 'var(--fb-text)',
   '--mantine-color-default-border': 'var(--fb-border)',
   '--mantine-color-placeholder': 'var(--fb-text-muted)',
-  '--mantine-color-anchor': 'var(--fb-brand)',
+  '--mantine-color-anchor': 'var(--fb-link)',
   '--mantine-color-error': 'var(--fb-danger)',
 };
 
@@ -17,6 +17,9 @@ export const cssVariablesResolver: CSSVariablesResolver = () => ({
   variables: {
     '--mantine-primary-color-contrast': 'var(--fb-brand-contrast)',
     '--mantine-line-height': 'var(--fb-line-height-normal)',
+    '--mantine-font-weight-medium': 'var(--fb-weight-regular)',
+    '--mantine-font-weight-semibold': 'var(--fb-weight-bold)',
+    '--mantine-font-weight-bold': 'var(--fb-weight-bold)',
   },
   light: schemeAware,
   dark: schemeAware,

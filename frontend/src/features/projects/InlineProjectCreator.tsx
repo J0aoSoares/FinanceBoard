@@ -47,7 +47,7 @@ export function InlineProjectCreator({
   return (
     <div className={classes.section}>
       <Stack gap="sm">
-        <Text size="sm" fw={600}>
+        <Text size="sm" fw={700}>
           Nova obra
         </Text>
         <TextInput

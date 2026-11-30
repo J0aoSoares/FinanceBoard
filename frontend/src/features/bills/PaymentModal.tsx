@@ -33,7 +33,7 @@ export function PaymentModal({ bill, onClose }: PaymentModalProps) {
     <Modal opened onClose={onClose} title="Registrar pagamento" centered>
       <Stack gap="md">
         <Stack gap={2}>
-          <Text size="sm" fw={500}>
+          <Text size="sm">
             {billLabel(bill)} — {bill.supplier.name}
           </Text>
           <Text size="xs" c="dimmed">

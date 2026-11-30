@@ -36,9 +36,7 @@ export function ProjectBillingsFilters() {
   return (
     <Group gap="sm" align="flex-end" wrap="wrap">
       <Stack gap={4}>
-        <Text size="xs" fw={500}>
-          Mês por
-        </Text>
+        <Text size="xs">Mês por</Text>
         <SegmentedControl
           size="xs"
           value={screen.dateBasis ?? 'due'}

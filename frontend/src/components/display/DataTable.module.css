@@ -1,9 +1,8 @@
 .wrapper {
   overflow-x: auto;
   background-color: var(--fb-surface);
-  border: 1px solid var(--fb-border);
-  border-radius: var(--fb-radius-lg);
-  box-shadow: var(--fb-shadow-xs);
+  border-top: var(--fb-border-width) solid var(--fb-border);
+  border-bottom: var(--fb-border-width) solid var(--fb-border);
 }
 
 .table {
@@ -15,21 +14,20 @@
 .table th {
   padding: var(--fb-space-sm) var(--fb-space-md);
   font-size: var(--fb-font-size-xs);
-  font-weight: 600;
+  font-weight: var(--fb-weight-regular);
   text-align: left;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--fb-text-muted);
-  background-color: var(--fb-surface-sunken);
-  border-bottom: 1px solid var(--fb-border);
+  background-color: transparent;
+  border-bottom: var(--fb-border-width) solid var(--fb-border);
   white-space: nowrap;
 }
 
 .table td {
   padding: var(--fb-space-sm) var(--fb-space-md);
-  border-bottom: 1px solid var(--fb-border);
+  border-bottom: var(--fb-border-width) solid var(--fb-border);
   color: var(--fb-text);
   vertical-align: middle;
+  transition: background-color var(--fb-transition);
 }
 
 .table tbody tr:last-child td {
@@ -42,6 +40,7 @@
 
 .numeric {
   text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .actions {
@@ -57,10 +56,10 @@
 
 .footer td {
   padding: var(--fb-space-sm) var(--fb-space-md);
-  font-weight: 600;
+  font-weight: var(--fb-weight-bold);
   color: var(--fb-text-muted);
-  background-color: var(--fb-surface-sunken);
-  border-top: 1px solid var(--fb-border-strong);
+  background-color: transparent;
+  border-top: var(--fb-border-width) solid var(--fb-border);
 }
 
 .empty {

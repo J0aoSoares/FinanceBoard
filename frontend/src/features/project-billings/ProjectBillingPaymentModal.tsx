@@ -43,7 +43,7 @@ export function ProjectBillingPaymentModal({
     <Modal opened onClose={onClose} title="Registrar pagamento" centered>
       <Stack gap="md">
         <Stack gap={2}>
-          <Text size="sm" fw={500}>
+          <Text size="sm">
             Fatura {billing.number} — {billing.project.name}
           </Text>
           <Text size="xs" c="dimmed">

@@ -67,7 +67,7 @@ export function ProjectsPage() {
       key: 'name',
       header: 'Obra',
       render: (project) => (
-        <Anchor component={Link} to={`/projects/${project.id}`} fw={500}>
+        <Anchor component={Link} to={`/projects/${project.id}`}>
           {project.name}
         </Anchor>
       ),
@@ -98,7 +98,6 @@ export function ProjectsPage() {
       render: (project) => (
         <Badge
           variant="light"
-          radius="xl"
           color={project.status === 'ACTIVE' ? 'green' : 'gray'}
         >
           {PROJECT_STATUS_LABELS[project.status]}

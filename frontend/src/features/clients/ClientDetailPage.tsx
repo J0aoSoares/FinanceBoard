@@ -99,7 +99,7 @@ export function ClientDetailPage() {
                       </Text>
                     )}
                   </Stack>
-                  <Badge variant="light" radius="xl">
+                  <Badge variant="light">
                     {PERSON_TYPE_LABELS[data.personType]}
                   </Badge>
                 </Group>
@@ -121,7 +121,7 @@ export function ClientDetailPage() {
             </div>
 
             <Stack gap="xs">
-              <Text fw={600}>Contatos</Text>
+              <Text fw={700}>Contatos</Text>
               <div className={tableClasses.wrapper}>
                 {data.contacts.length === 0 ? (
                   <p className={tableClasses.empty}>
@@ -160,7 +160,7 @@ export function ClientDetailPage() {
             </Stack>
 
             <Stack gap="xs">
-              <Text fw={600}>Obras</Text>
+              <Text fw={700}>Obras</Text>
               {data.projects.length === 0 ? (
                 <Text size="sm" c="dimmed">
                   Nenhuma obra vinculada.

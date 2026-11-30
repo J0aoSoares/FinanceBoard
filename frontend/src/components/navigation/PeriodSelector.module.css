@@ -16,29 +16,38 @@
 }
 
 .segmentedRoot {
-  background-color: var(--fb-surface-sunken);
-  border: 1px solid var(--fb-border);
-  border-radius: var(--fb-radius-md);
+  padding: 0;
+  background-color: transparent;
+  border: none;
+  border-radius: 0;
 }
 
 .segmentedIndicator {
-  background-color: var(--fb-brand);
-  border-radius: var(--fb-radius-sm);
-  box-shadow: var(--fb-shadow-xs);
+  top: auto !important;
+  bottom: 0;
+  height: var(--fb-tab-indicator) !important;
+  background-color: var(--fb-accent);
+  border-radius: var(--fb-radius-xs);
 }
 
 .segmentedLabel {
-  padding: 0.25rem var(--fb-space-xs);
-  font-size: var(--fb-font-size-xs);
-  font-weight: 500;
+  padding: var(--fb-space-xs) var(--fb-space-2xs);
+  font-size: var(--fb-font-size-sm);
+  font-weight: var(--fb-weight-regular);
   color: var(--fb-text-muted);
+  border-radius: var(--fb-radius-sm);
+  transition:
+    background-color var(--fb-transition),
+    color var(--fb-transition);
 }
 
 .segmentedLabel:hover:not([data-active]) {
   color: var(--fb-text);
+  background-color: var(--fb-surface-hover);
 }
 
-.segmentedLabel[data-active] {
-  font-weight: 700;
-  color: var(--fb-brand-contrast);
+.segmentedLabel[data-active],
+.segmentedLabel[data-active]:hover {
+  font-weight: var(--fb-weight-bold);
+  color: var(--fb-text);
 }
