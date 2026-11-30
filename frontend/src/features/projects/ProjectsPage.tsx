@@ -81,7 +81,7 @@ export function ProjectsPage() {
             {project.client.name}
           </Anchor>
         ) : (
-          (project.clientName ?? '—')
+          '—'
         ),
     },
     {

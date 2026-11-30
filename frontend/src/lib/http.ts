@@ -3,8 +3,16 @@ import {
   emitSessionExpired,
   getAccessToken,
   getRefreshToken,
+  getSessionVersion,
+  setAccessToken,
   setSession,
 } from './auth-storage';
+import {
+  browserChannel,
+  browserLocks,
+  createSessionSync,
+  type TokenPair,
+} from './session-sync';
 
 const BASE_URL = (
   import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
@@ -110,31 +118,28 @@ async function handle<T>(response: Response): Promise<T> {
   return (await response.json()) as T;
 }
 
-let refreshInFlight: Promise<void> | null = null;
+let sessionSync: ReturnType<typeof createSessionSync> | null = null;
 
-async function performRefresh(): Promise<void> {
-  const refreshToken = getRefreshToken();
-
-  if (!refreshToken) {
-    throw new ApiError(401, ['Sessão expirada']);
-  }
-
-  const pair = await request<{ accessToken: string; refreshToken: string }>(
-    '/auth/refresh',
-    { method: 'POST', body: { refreshToken }, skipAuth: true },
-  );
-
-  setSession(pair);
+function getSessionSync() {
+  sessionSync ??= createSessionSync({
+    locks: browserLocks(),
+    channel: browserChannel('financeboard.session'),
+    getVersion: getSessionVersion,
+    readRefreshToken: getRefreshToken,
+    storeSession: setSession,
+    adoptAccessToken: setAccessToken,
+    rotate: (refreshToken) =>
+      request<TokenPair>('/auth/refresh', {
+        method: 'POST',
+        body: { refreshToken },
+        skipAuth: true,
+      }),
+  });
+  return sessionSync;
 }
 
 export function ensureRefreshed(): Promise<void> {
-  if (!refreshInFlight) {
-    refreshInFlight = performRefresh().finally(() => {
-      refreshInFlight = null;
-    });
-  }
-
-  return refreshInFlight;
+  return getSessionSync().refresh();
 }
 
 export async function request<T>(

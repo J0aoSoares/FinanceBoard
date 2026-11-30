@@ -10,7 +10,8 @@ Guia para deixar o sistema rodando 24/7 num notebook Windows 10 e acessá-lo dos
    ├─ postgres   banco (só visível dentro do Docker)
    ├─ api        NestJS
    ├─ web        Caddy: site + /api → api + HTTPS      ← portas 80 e 443
-   └─ backup     pg_dump diário em .\backups (30 dias)
+   ├─ backup     pg_dump diário em .\backups (30 dias)
+   └─ backup-offsite  cópia para Google Drive/OneDrive (rclone, 90 dias)
 
 [PC 1] ─┐
         ├─ navegador → https://financeboard.local
@@ -116,7 +117,7 @@ docker compose --env-file .env.production -f docker-compose.prod.yml ps
 docker compose --env-file .env.production -f docker-compose.prod.yml logs -f migrate api
 ```
 
-Estado esperado ao final: `migrate` com **Exited (0)**, `postgres`, `api`, `web` e `backup` com **Up** (api e postgres marcados *healthy*).
+Estado esperado ao final: `migrate` com **Exited (0)**, `postgres`, `api`, `web`, `backup` e `backup-offsite` com **Up** (api e postgres marcados *healthy*).
 
 Teste no próprio notebook: abra `https://localhost` — o navegador vai reclamar do certificado (normal, ainda não instalamos a CA) e deve mostrar a tela de login.
 
@@ -167,7 +168,51 @@ Todos no notebook, em `C:\financeboard`. Para encurtar, o arquivo `deploy/fb.ps1
 
 ### Backups
 
-Ficam em `C:\financeboard\backups\financeboard-AAAAMMDD-HHMM.sql.gz`, um por dia, 30 dias. **Copie essa pasta para fora do notebook periodicamente** (OneDrive/Google Drive sincronizando a pasta resolve). O backup protege contra erro humano e disco ruim; não protege contra o notebook ser roubado junto com a pasta.
+Ficam em `C:\financeboard\backups\financeboard-AAAAMMDD-HHMM.sql.gz`, um por dia, 30 dias. O backup local protege contra erro humano, não contra disco com defeito ou o notebook ser roubado junto com a pasta. Por isso existe o **backup externo**: o serviço `backup-offsite` copia os arquivos para o Google Drive ou o OneDrive a cada 6 horas, com o [rclone](https://rclone.org). Enquanto ele não estiver configurado, os logs mostram `AVISO: backup externo não configurado` a cada execução.
+
+#### Configurar o backup externo (uma vez)
+
+1. No notebook, abra o assistente do rclone (PowerShell, em `C:\financeboard`):
+
+   ```powershell
+   docker run --rm -it -v ${PWD}\deploy\rclone:/config/rclone rclone/rclone:1.68.2 config
+   ```
+
+   - `n` (novo destino) → nome: `nuvem`
+   - Tipo: `drive` para Google Drive, ou `onedrive` para OneDrive
+   - `client_id` e `client_secret`: Enter (vazio)
+   - Google Drive, `scope`: escolha **`drive.file`** (o rclone só enxerga o que ele mesmo criou)
+   - `Edit advanced config?` → `n`
+   - `Use web browser to automatically authenticate?` → **`n`**. O assistente mostra um comando `rclone authorize "..."`.
+2. Em outro PowerShell do mesmo notebook, instale o rclone (`winget install Rclone.Rclone`, depois feche e abra o PowerShell) e rode o comando `rclone authorize "..."` exatamente como apareceu. O navegador abre, você entra na conta da empresa e autoriza; copie o token entre `--->` e `<---` e cole no assistente.
+3. OneDrive pergunta ainda o tipo de conta (pessoal ou empresarial): escolha o seu e confirme a unidade sugerida. Termine com `y` e `q`.
+4. Em `.env.production`, aponte a pasta de destino:
+
+   ```
+   BACKUP_REMOTE=nuvem:FinanceBoard-backups
+   BACKUP_REMOTE_KEEP_DAYS=90
+   ```
+
+5. Suba e confira:
+
+   ```powershell
+   .\deploy\fb.ps1 up -d
+   .\deploy\fb.ps1 logs backup-offsite
+   ```
+
+   Esperado: `backup externo ok: nuvem:FinanceBoard-backups`. No destino os arquivos ficam `BACKUP_REMOTE_KEEP_DAYS` dias (padrão 90).
+
+O arquivo `deploy\rclone\rclone.conf` guarda a autorização da conta: não vai para o git (está no `.gitignore`) e não deve ser compartilhado.
+
+#### Verificação mensal da restauração
+
+Backup que nunca foi restaurado é só esperança. **Uma vez por mês**, rode em `C:\financeboard`:
+
+```powershell
+.\deploy\verify-restore.ps1
+```
+
+Ele restaura o backup mais recente num banco temporário (`financeboard_restore_check`), compara a quantidade de registros das tabelas principais com o banco em uso e apaga o temporário no fim — o banco da empresa não é tocado. Termina com `OK: backup restaurado e conferido` ou com `FALHA: …` e o motivo. Em caso de falha, me chame antes de depender desse backup.
 
 **Restaurar** (substitui o banco atual pelo do arquivo — tenha certeza). Copia o arquivo para dentro do container e restaura lá, sem depender de pipe binário do PowerShell:
 

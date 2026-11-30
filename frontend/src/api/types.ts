@@ -111,9 +111,8 @@ export interface ClientInput {
 export interface Project {
   id: string;
   name: string;
-  clientName: string | null;
-  clientId: string | null;
-  client: ClientSummary | null;
+  clientId: string;
+  client: ClientSummary;
   referenceContactId: string | null;
   referenceContact: ClientContact | null;
   status: ProjectStatus;
@@ -155,13 +154,6 @@ export interface Supplier {
   document: string | null;
 }
 
-export interface TaxWithholding {
-  id: string;
-  billId: string;
-  type: TaxType;
-  amount: Money;
-}
-
 export interface BillGroupSummary {
   id: string;
   position: number;
@@ -179,13 +171,11 @@ export interface Bill {
   installmentNumber: number | null;
   groupId: string | null;
   group: BillGroupSummary | null;
-  grossAmount: Money;
-  netAmount: Money;
+  amount: Money;
   issueDate: string | null;
   dueDate: string;
   paymentDate: string | null;
   status: PaymentStatus;
-  hasTaxWithholding: boolean;
   companyId: string;
   projectId: string | null;
   categoryId: string;
@@ -194,9 +184,7 @@ export interface Bill {
   project: Project | null;
   category: Category;
   supplier: Supplier;
-  taxWithholdings: TaxWithholding[];
   effectiveStatus: EffectiveStatus;
-  effectiveDueDate: string;
 }
 
 export interface BillFieldsInput {
@@ -347,7 +335,8 @@ export interface Receivable {
   id: string;
   number: string | null;
   description: string;
-  clientName: string;
+  clientId: string;
+  client: { id: string; name: string; document: string | null };
   grossAmount: Money;
   netAmount: Money;
   withholdingTotal: Money;
@@ -372,7 +361,7 @@ export interface WithholdingInput {
 export interface CreateReceivableInput {
   number: string;
   description: string;
-  clientName: string;
+  clientId: string;
   grossAmount: Money;
   competence: string;
   issueDate: string;
@@ -389,7 +378,7 @@ export type ReceivableDateBasis = 'competence' | 'issue' | 'receipt';
 export interface ReceivableFilters {
   companyId?: string;
   projectId?: string;
-  clientName?: string;
+  clientId?: string;
   status?: EffectiveStatus;
   month?: string;
   regime?: Regime;
@@ -485,29 +474,11 @@ export interface WithholdingInvoiceDetail {
   amountsByType: Record<TaxType, Money>;
 }
 
-export interface LegacyWithholdingBill {
-  id: string;
-  documentNumber: string | null;
-  companyId: string;
-  legalName: string;
-  cnpj: string;
-  supplierName: string;
-  referenceDate: string | null;
-  grossAmount: Money;
-  withholdingTotal: Money;
-  netAmount: Money;
-  amountsByType: Record<TaxType, Money>;
-}
-
 export interface WithholdingReport extends ReportEcho {
   companies: WithholdingCompany[];
   projects: WithholdingProject[];
   invoices: WithholdingInvoiceDetail[];
   totals: WithholdingGroup & { grossAmount: Money; netAmount: Money };
-  legacy: {
-    bills: LegacyWithholdingBill[];
-    totals: { billCount: number; total: Money; byType: WithholdingByType[] };
-  };
 }
 
 export interface ProjectRevenue {

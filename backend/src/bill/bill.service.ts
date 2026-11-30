@@ -31,16 +31,13 @@ const billInclude = {
   project: true,
   category: true,
   supplier: true,
-  invoice: true,
-  taxWithholdings: true,
   group: {
     include: {
       bills: {
         select: {
           id: true,
-          netAmount: true,
+          amount: true,
           status: true,
-          invoice: { select: { status: true } },
         },
         orderBy: { installmentNumber: 'asc' },
       },
@@ -50,9 +47,6 @@ const billInclude = {
 
 type BillWithRelations = Prisma.BillGetPayload<{ include: typeof billInclude }>;
 type GroupMember = NonNullable<BillWithRelations['group']>['bills'][number];
-
-const LEGACY_AMOUNT_LOCKED =
-  'Este boleto tem retenções do modelo anterior; o valor não pode ser alterado';
 
 @Injectable()
 export class BillService {
@@ -72,12 +66,10 @@ export class BillService {
           documentNumber: dto.documentNumber ?? null,
           description: dto.description,
           digitableLine,
-          grossAmount: amount,
-          netAmount: amount,
+          amount,
           issueDate: this.optionalDate(dto.issueDate),
           dueDate: new Date(dto.dueDate),
           ...this.paymentFields(dto.paymentDate),
-          hasTaxWithholding: false,
           companyId: dto.companyId,
           projectId: dto.projectId ?? null,
           categoryId: dto.categoryId,
@@ -139,12 +131,10 @@ export class BillService {
             digitableLine: item.digitableLine ?? null,
             installmentLabel: item.label,
             installmentNumber: index + 1,
-            grossAmount: item.amount,
-            netAmount: item.amount,
+            amount: item.amount,
             issueDate: this.optionalDate(dto.issueDate),
             dueDate: new Date(item.dueDate),
             ...this.paymentFields(item.paymentDate),
-            hasTaxWithholding: false,
             companyId: dto.companyId,
             projectId: dto.projectId ?? null,
             categoryId: dto.categoryId,
@@ -209,12 +199,7 @@ export class BillService {
 
   private statusFilter(status: BillStatusFilter): Prisma.BillWhereInput {
     if (status === BillStatusFilter.PAID) {
-      return {
-        OR: [
-          { invoiceId: null, status: PaymentStatus.PAID },
-          { invoice: { status: PaymentStatus.PAID } },
-        ],
-      };
+      return { status: PaymentStatus.PAID };
     }
 
     const dueDateFilter =
@@ -222,16 +207,7 @@ export class BillService {
         ? { lt: startOfTodayUtc() }
         : { gte: startOfTodayUtc() };
 
-    return {
-      OR: [
-        {
-          invoiceId: null,
-          status: PaymentStatus.PENDING,
-          dueDate: dueDateFilter,
-        },
-        { invoice: { status: PaymentStatus.PENDING, dueDate: dueDateFilter } },
-      ],
-    };
+    return { status: PaymentStatus.PENDING, dueDate: dueDateFilter };
   }
 
   async findDuplicates(query: FindDuplicatesQueryDto) {
@@ -265,7 +241,7 @@ export class BillService {
         documentNumber: true,
         issueDate: true,
         createdAt: true,
-        netAmount: true,
+        amount: true,
         company: { select: { legalName: true } },
       },
       orderBy: { createdAt: 'asc' },
@@ -298,7 +274,7 @@ export class BillService {
         totalAmount: new Prisma.Decimal(0),
       };
       match.billCount += 1;
-      match.totalAmount = match.totalAmount.plus(bill.netAmount);
+      match.totalAmount = match.totalAmount.plus(bill.amount);
       matches.set(matchKey, match);
     }
 
@@ -320,10 +296,7 @@ export class BillService {
   }
 
   async update(id: string, dto: UpdateBillDto) {
-    const existing = await this.prisma.bill.findUnique({
-      where: { id },
-      include: { taxWithholdings: true },
-    });
+    const existing = await this.prisma.bill.findUnique({ where: { id } });
     if (!existing) {
       throw new NotFoundException('Boleto não encontrado');
     }
@@ -332,31 +305,12 @@ export class BillService {
         'Boleto já pago: só os dados da NF podem ser alterados; estorne o pagamento para mudar o restante',
       );
     }
-    if (
-      existing.invoiceId &&
-      dto.companyId &&
-      dto.companyId !== existing.companyId
-    ) {
-      throw new ConflictException(
-        'Não é possível trocar a empresa de um boleto vinculado a uma fatura; remova-o da fatura antes',
-      );
-    }
 
     const amount =
       dto.amount === undefined
         ? undefined
         : this.toPositiveDecimal(dto.amount, 'Valor deve ser maior que zero');
-    if (
-      amount &&
-      existing.taxWithholdings.length > 0 &&
-      !amount.equals(existing.netAmount)
-    ) {
-      throw new ConflictException(LEGACY_AMOUNT_LOCKED);
-    }
-    const amountChanges =
-      amount && existing.taxWithholdings.length === 0
-        ? { grossAmount: amount, netAmount: amount }
-        : {};
+    const amountChanges = amount ? { amount } : {};
 
     const nfChanges = {
       documentNumber: dto.documentNumber,
@@ -438,11 +392,6 @@ export class BillService {
     if (!bill) {
       throw new NotFoundException('Boleto não encontrado');
     }
-    if (bill.invoiceId) {
-      throw new ConflictException(
-        'Este boleto pertence a uma fatura; o pagamento deve ser registrado na fatura',
-      );
-    }
     if (bill.status === PaymentStatus.PAID) {
       throw new ConflictException('Este boleto já está pago');
     }
@@ -478,6 +427,16 @@ export class BillService {
   }
 
   async remove(id: string) {
+    const existing = await this.prisma.bill.findUnique({ where: { id } });
+    if (!existing) {
+      throw new NotFoundException('Boleto não encontrado');
+    }
+    if (this.isPaid(existing)) {
+      throw new ConflictException(
+        'Não é possível excluir um boleto pago; estorne o pagamento antes',
+      );
+    }
+
     try {
       await this.prisma.$transaction(async (tx) => {
         const bill = await tx.bill.delete({ where: { id } });
@@ -496,7 +455,7 @@ export class BillService {
   async removeGroup(groupId: string) {
     const group = await this.prisma.billGroup.findUnique({
       where: { id: groupId },
-      include: { bills: { include: { invoice: true } } },
+      include: { bills: true },
     });
     if (!group) {
       throw new NotFoundException('NF não encontrada');
@@ -515,18 +474,15 @@ export class BillService {
 
   private toResponse(bill: BillWithRelations) {
     const { group, ...rest } = bill;
-    const status = bill.invoice ? bill.invoice.status : bill.status;
-    const dueDate = bill.invoice ? bill.invoice.dueDate : bill.dueDate;
     const effectiveStatus =
-      status === PaymentStatus.PAID
+      bill.status === PaymentStatus.PAID
         ? BillStatusFilter.PAID
-        : dueDate < startOfTodayUtc()
+        : bill.dueDate < startOfTodayUtc()
           ? BillStatusFilter.OVERDUE
           : BillStatusFilter.PENDING;
     return {
       ...rest,
       effectiveStatus,
-      effectiveDueDate: dueDate,
       group: group ? this.summarizeGroup(bill.id, group.id, group.bills) : null,
     };
   }
@@ -542,21 +498,13 @@ export class BillService {
       billCount: members.length,
       paidCount: members.filter((member) => this.isPaid(member)).length,
       totalAmount: members
-        .reduce(
-          (acc, member) => acc.plus(member.netAmount),
-          new Prisma.Decimal(0),
-        )
+        .reduce((acc, member) => acc.plus(member.amount), new Prisma.Decimal(0))
         .toFixed(2),
     };
   }
 
-  private isPaid(bill: {
-    status: PaymentStatus;
-    invoice: { status: PaymentStatus } | null;
-  }) {
-    return (
-      (bill.invoice ? bill.invoice.status : bill.status) === PaymentStatus.PAID
-    );
+  private isPaid(bill: { status: PaymentStatus }) {
+    return bill.status === PaymentStatus.PAID;
   }
 
   private paymentFields(paymentDate: string | undefined) {

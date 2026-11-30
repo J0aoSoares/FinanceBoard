@@ -1,4 +1,3 @@
-import { Prisma, TaxType } from '@prisma/client';
 import { nameKey } from '../../src/common/name-key.util';
 import { PrismaService } from '../../src/prisma/prisma.service';
 
@@ -120,47 +119,6 @@ export function installmentsPayload(
   };
 }
 
-export interface LegacyBillInput {
-  documentNumber: string;
-  grossAmount: string;
-  withholdings?: { type: TaxType; amount: string }[];
-  issueDate?: string;
-  dueDate?: string;
-  companyId?: string;
-  projectId?: string | null;
-  categoryId?: string;
-}
-
-export async function createLegacyBill(
-  prisma: PrismaService,
-  fixtures: BaseFixtures,
-  input: LegacyBillInput,
-) {
-  const withholdings = input.withholdings ?? [];
-  const gross = new Prisma.Decimal(input.grossAmount);
-  const net = withholdings.reduce(
-    (acc, withholding) => acc.minus(withholding.amount),
-    gross,
-  );
-  return prisma.bill.create({
-    data: {
-      documentNumber: input.documentNumber,
-      description: input.documentNumber,
-      grossAmount: gross,
-      netAmount: net,
-      hasTaxWithholding: withholdings.length > 0,
-      issueDate: new Date(input.issueDate ?? '2026-06-10'),
-      dueDate: new Date(input.dueDate ?? '2026-07-10'),
-      companyId: input.companyId ?? fixtures.companyA,
-      projectId:
-        input.projectId === undefined ? fixtures.projectA : input.projectId,
-      categoryId: input.categoryId ?? fixtures.category,
-      supplierId: fixtures.supplier,
-      taxWithholdings: { create: withholdings },
-    },
-  });
-}
-
 export function receivablePayload(
   fixtures: BaseFixtures,
   overrides: Record<string, unknown> = {},
@@ -168,7 +126,7 @@ export function receivablePayload(
   return {
     number: 'NFS-001',
     description: 'Medição 01',
-    clientName: 'Cliente Alfa',
+    clientId: fixtures.clientA,
     grossAmount: '5000.00',
     competence: '2026-06',
     issueDate: '2026-06-05',

@@ -43,13 +43,11 @@ import classes from './InstallmentsEditor.module.css';
 interface InstallmentsEditorProps {
   form: UseFormReturnType<BillFormValues>;
   editing: boolean;
-  amountLocked: boolean;
 }
 
 export function InstallmentsEditor({
   form,
   editing,
-  amountLocked,
 }: InstallmentsEditorProps) {
   const [generatorOpen, setGeneratorOpen] = useState(false);
   const values = form.getValues();
@@ -259,7 +257,6 @@ export function InstallmentsEditor({
                   <MoneyInput
                     size="xs"
                     aria-label={`Valor do boleto ${index + 1}`}
-                    disabled={amountLocked}
                     {...form.getInputProps(`installments.${index}.amount`)}
                     onBlur={() => {
                       form.validateField(`installments.${index}.amount`);

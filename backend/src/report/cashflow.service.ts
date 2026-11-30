@@ -51,11 +51,10 @@ export class CashflowService {
         ],
       },
       select: {
-        netAmount: true,
+        amount: true,
         issueDate: true,
         dueDate: true,
         paymentDate: true,
-        invoice: { select: { dueDate: true, paymentDate: true } },
       },
     });
 
@@ -63,7 +62,7 @@ export class CashflowService {
       const date = billEffectiveDate(bill, regime);
       const bucket = date && buckets.get(monthKey(date));
       if (bucket) {
-        bucket.outflow = bucket.outflow.plus(bill.netAmount);
+        bucket.outflow = bucket.outflow.plus(bill.amount);
       }
     }
 

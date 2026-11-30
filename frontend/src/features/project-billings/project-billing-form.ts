@@ -217,7 +217,7 @@ export function projectBillingsCsvRows(
     ...billings.map((billing) => [
       billing.number,
       billing.project.name,
-      billing.project.client?.name ?? billing.project.clientName ?? '',
+      billing.project.client.name,
       billing.company.legalName,
       formatDate(billing.dueDate),
       csvMoney(billing.amount),

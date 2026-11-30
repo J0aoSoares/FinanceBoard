@@ -45,7 +45,7 @@ describe('Contas a receber: NFs de serviço (/receivables)', () => {
       expect(response.body).toMatchObject({
         number: 'NFS-001',
         description: 'Medição 01',
-        clientName: 'Cliente Alfa',
+        client: expect.objectContaining({ name: 'Cliente Alfa' }),
         status: 'PENDING',
         withholdings: [],
         withholdingTotal: '0.00',
@@ -152,7 +152,7 @@ describe('Contas a receber: NFs de serviço (/receivables)', () => {
         .send(
           receivablePayload(fixtures, {
             projectId: undefined,
-            clientName: 'Cliente Avulso',
+            clientId: fixtures.clientB,
           }),
         )
         .expect(201);
@@ -182,7 +182,7 @@ describe('Contas a receber: NFs de serviço (/receivables)', () => {
     });
 
     it('recusa número, tomador ou descrição vazios', async () => {
-      for (const field of ['number', 'clientName', 'description']) {
+      for (const field of ['number', 'clientId', 'description']) {
         await server()
           .post('/receivables')
           .send(receivablePayload(fixtures, { [field]: '   ' }))
@@ -193,10 +193,10 @@ describe('Contas a receber: NFs de serviço (/receivables)', () => {
     it('aceita tomador diferente do cliente da obra', async () => {
       const response = await server()
         .post('/receivables')
-        .send(receivablePayload(fixtures, { clientName: 'Consórcio Beta' }))
+        .send(receivablePayload(fixtures, { clientId: fixtures.clientB }))
         .expect(201);
 
-      expect(response.body.clientName).toBe('Consórcio Beta');
+      expect(response.body.client.name).toBe('Cliente Beta');
       expect(response.body.project.client.name).toBe('Cliente Alfa');
     });
 
@@ -328,7 +328,7 @@ describe('Contas a receber: NFs de serviço (/receivables)', () => {
       const legacy = await context.prisma.receivable.create({
         data: {
           description: 'Recebível antigo',
-          clientName: 'Cliente Antigo',
+          clientId: fixtures.clientA,
           grossAmount: '1000.00',
           netAmount: '1000.00',
           competence: new Date('2026-05-01'),
@@ -417,13 +417,13 @@ describe('Contas a receber: NFs de serviço (/receivables)', () => {
       }
     });
 
-    it('filtra por tomador e lista os tomadores já usados', async () => {
+    it('filtra por tomador', async () => {
       await server()
         .post('/receivables')
         .send(
           receivablePayload(fixtures, {
             number: 'NFS-900',
-            clientName: 'Cliente Avulso',
+            clientId: fixtures.clientB,
             projectId: undefined,
           }),
         )
@@ -433,26 +433,18 @@ describe('Contas a receber: NFs de serviço (/receivables)', () => {
         .send(
           receivablePayload(fixtures, {
             number: 'NFS-901',
-            clientName: 'Cliente Avulso',
+            clientId: fixtures.clientB,
             companyId: fixtures.companyB,
           }),
         )
         .expect(201);
 
       const filtered = await server()
-        .get('/receivables?clientName=Cliente%20Avulso')
+        .get(`/receivables?clientId=${fixtures.clientB}`)
         .expect(200);
       expect(
         filtered.body.map((note: { number: string }) => note.number).sort(),
       ).toEqual(['NFS-900', 'NFS-901']);
-
-      const names = await server().get('/receivables/client-names').expect(200);
-      expect(names.body).toEqual(['Cliente Alfa', 'Cliente Avulso']);
-
-      const byCompany = await server()
-        .get(`/receivables/client-names?companyId=${fixtures.companyB}`)
-        .expect(200);
-      expect(byCompany.body).toEqual(['Cliente Avulso']);
     });
 
     it('recusa regime e dateBasis juntos', async () => {

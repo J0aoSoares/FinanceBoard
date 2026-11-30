@@ -97,12 +97,18 @@ export class ClientService {
   }
 
   async remove(id: string) {
-    const projectCount = await this.prisma.project.count({
-      where: { clientId: id },
-    });
+    const [projectCount, receivableCount] = await Promise.all([
+      this.prisma.project.count({ where: { clientId: id } }),
+      this.prisma.receivable.count({ where: { clientId: id } }),
+    ]);
     if (projectCount > 0) {
       throw new ConflictException(
         `Não é possível excluir este cliente: existem ${projectCount} ${projectCount === 1 ? 'obra vinculada' : 'obras vinculadas'} a ele`,
+      );
+    }
+    if (receivableCount > 0) {
+      throw new ConflictException(
+        `Não é possível excluir este cliente: ele é tomador de ${receivableCount} ${receivableCount === 1 ? 'NF de serviço' : 'NFs de serviço'}`,
       );
     }
     try {

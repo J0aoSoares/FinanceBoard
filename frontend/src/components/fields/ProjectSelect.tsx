@@ -30,8 +30,8 @@ export function ProjectSelect({
         items={projects.map((project) => ({
           id: project.id,
           name: project.name,
-          searchText: project.client?.name ?? project.clientName ?? '',
-          description: project.client?.name ?? project.clientName ?? undefined,
+          searchText: project.client.name,
+          description: project.client.name,
         }))}
         loading={isLoading}
         creating={false}

@@ -394,6 +394,5 @@ export const clientLabel = (client: {
     ? `${client.name} (${client.tradeName})`
     : client.name;
 
-export const projectClientName = (
-  project: Pick<Project, 'client' | 'clientName'>,
-) => project.client?.name ?? project.clientName ?? '';
+export const projectClientName = (project: Pick<Project, 'client'>) =>
+  project.client.name;

@@ -36,7 +36,7 @@ export function PaymentModal({ bill, onClose }: PaymentModalProps) {
           <Text size="xs" c="dimmed">
             Valor a pagar
           </Text>
-          <MoneyText value={bill.netAmount} strong withSymbol />
+          <MoneyText value={bill.amount} strong withSymbol />
         </Stack>
 
         <DateField

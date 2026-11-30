@@ -8,7 +8,6 @@ import {
   BaseFixtures,
   billPayload,
   createBaseFixtures,
-  createLegacyBill,
   dateFromToday,
   installmentsPayload,
 } from './helpers/fixtures';
@@ -41,16 +40,16 @@ describe('Boletos (/bills)', () => {
   const server = () => context.client;
 
   describe('cadastro', () => {
-    it('cadastra boleto com bruto e líquido iguais ao valor', async () => {
+    it('cadastra boleto com um valor só', async () => {
       const response = await server()
         .post('/bills')
         .send(billPayload(fixtures, { amount: '1500.00' }))
         .expect(201);
 
-      expect(response.body.grossAmount).toBe('1500');
-      expect(response.body.netAmount).toBe('1500');
-      expect(response.body.hasTaxWithholding).toBe(false);
-      expect(response.body.taxWithholdings).toEqual([]);
+      expect(response.body.amount).toBe('1500');
+      expect(response.body).not.toHaveProperty('grossAmount');
+      expect(response.body).not.toHaveProperty('netAmount');
+      expect(response.body).not.toHaveProperty('taxWithholdings');
       expect(response.body.status).toBe('PENDING');
       expect(response.body.description).toBe('Boleto 001');
       expect(response.body.documentNumber).toBe('NF-001');
@@ -250,59 +249,6 @@ describe('Boletos (/bills)', () => {
     });
   });
 
-  describe('boletos antigos com retenções', () => {
-    it('preserva bruto, líquido e retenções ao editar a descrição', async () => {
-      const legacy = await createLegacyBill(context.prisma, fixtures, {
-        documentNumber: 'NF-ANTIGA',
-        grossAmount: '1000.00',
-        withholdings: [{ type: 'INSS', amount: '110.00' }],
-      });
-
-      const updated = await server()
-        .patch(`/bills/${legacy.id}`)
-        .send({ description: 'Serviço antigo' })
-        .expect(200);
-
-      expect(updated.body.description).toBe('Serviço antigo');
-      expect(updated.body.grossAmount).toBe('1000');
-      expect(updated.body.netAmount).toBe('890');
-      expect(updated.body.taxWithholdings).toHaveLength(1);
-    });
-
-    it('recusa alterar o valor de boleto com retenções antigas', async () => {
-      const legacy = await createLegacyBill(context.prisma, fixtures, {
-        documentNumber: 'NF-ANTIGA',
-        grossAmount: '1000.00',
-        withholdings: [{ type: 'INSS', amount: '110.00' }],
-      });
-
-      const response = await server()
-        .patch(`/bills/${legacy.id}`)
-        .send({ amount: '950.00' })
-        .expect(409);
-
-      expect(response.body.message).toBe(
-        'Este boleto tem retenções do modelo anterior; o valor não pode ser alterado',
-      );
-    });
-
-    it('aceita reenviar o próprio líquido de boleto antigo sem mexer no bruto', async () => {
-      const legacy = await createLegacyBill(context.prisma, fixtures, {
-        documentNumber: 'NF-ANTIGA',
-        grossAmount: '1000.00',
-        withholdings: [{ type: 'ISS', amount: '50.00' }],
-      });
-
-      const updated = await server()
-        .patch(`/bills/${legacy.id}`)
-        .send({ amount: '950.00', description: 'Serviço antigo' })
-        .expect(200);
-
-      expect(updated.body.grossAmount).toBe('1000');
-      expect(updated.body.netAmount).toBe('950');
-    });
-  });
-
   describe('status calculado', () => {
     it('marca como OVERDUE boleto vencido e não pago', async () => {
       const created = await server()
@@ -448,7 +394,7 @@ describe('Boletos (/bills)', () => {
   });
 
   describe('edição', () => {
-    it('editar o valor atualiza bruto e líquido juntos', async () => {
+    it('editar o valor atualiza o valor do boleto', async () => {
       const created = await server()
         .post('/bills')
         .send(billPayload(fixtures, { amount: '1000.00' }));
@@ -458,9 +404,7 @@ describe('Boletos (/bills)', () => {
         .send({ amount: '2000.00' })
         .expect(200);
 
-      expect(updated.body.grossAmount).toBe('2000');
-      expect(updated.body.netAmount).toBe('2000');
-      expect(updated.body.taxWithholdings).toEqual([]);
+      expect(updated.body.amount).toBe('2000');
     });
 
     it('editar a descrição de um boleto da NF não muda o número da NF nem o rótulo', async () => {
@@ -477,21 +421,6 @@ describe('Boletos (/bills)', () => {
       expect(updated.body.description).toBe('Cimento');
       expect(updated.body.documentNumber).toBe('NF-100');
       expect(updated.body.installmentLabel).toBe('B');
-    });
-  });
-
-  describe('remoção', () => {
-    it('remove boleto antigo e suas retenções em cascata', async () => {
-      const legacy = await createLegacyBill(context.prisma, fixtures, {
-        documentNumber: 'NF-ANTIGA',
-        grossAmount: '1000.00',
-        withholdings: [{ type: 'INSS', amount: '110.00' }],
-      });
-
-      await server().delete(`/bills/${legacy.id}`).expect(204);
-
-      expect(await context.prisma.taxWithholding.count()).toBe(0);
-      expect(await context.prisma.bill.count()).toBe(0);
     });
   });
 
@@ -525,8 +454,7 @@ describe('Boletos (/bills)', () => {
       expect(first.installmentLabel).toBe('A');
       expect(first.digitableLine).toBe(BANK_SLIP_LINE);
       expect(first.documentNumber).toBe('NF-100');
-      expect(first.grossAmount).toBe('333.34');
-      expect(first.netAmount).toBe('333.34');
+      expect(first.amount).toBe('333.34');
       expect(third.dueDate).toContain('2026-09-10');
       expect(second.group).toEqual({
         id: first.group.id,
@@ -955,31 +883,6 @@ describe('Boletos (/bills)', () => {
         .get('/bills?month=2026-08&dateBasis=payment')
         .expect(200);
       expect(descriptions(payment.body)).toEqual(['JULHO']);
-    });
-
-    it('dateBasis=due usa o vencimento da fatura para boleto faturado', async () => {
-      const junho = await server()
-        .get(`/bills?companyId=${fixtures.companyA}`)
-        .expect(200);
-      await server()
-        .post('/invoices')
-        .send({
-          number: 'FAT-01',
-          companyId: fixtures.companyA,
-          dueDate: '2026-09-20',
-          billIds: [junho.body[0].id],
-        })
-        .expect(201);
-
-      const july = await server()
-        .get('/bills?month=2026-07&dateBasis=due')
-        .expect(200);
-      expect(july.body).toHaveLength(0);
-
-      const september = await server()
-        .get('/bills?month=2026-09&dateBasis=due')
-        .expect(200);
-      expect(descriptions(september.body)).toEqual(['JUNHO']);
     });
 
     it('lista os boletos do grupo que vencem no mês com a posição no grupo', async () => {

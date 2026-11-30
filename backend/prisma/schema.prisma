@@ -32,7 +32,6 @@ model Company {
   updatedAt DateTime @updatedAt
 
   bills             Bill[]
-  invoices          Invoice[]
   receivables       Receivable[]
   projectBillings   ProjectBilling[]
   retainageReleases RetainageRelease[]
@@ -74,8 +73,9 @@ model Client {
   createdAt             DateTime   @default(now())
   updatedAt             DateTime   @updatedAt
 
-  contacts ClientContact[]
-  projects Project[]
+  contacts    ClientContact[]
+  projects    Project[]
+  receivables Receivable[]
 
   @@index([nameKey])
   @@map("clients")
@@ -103,8 +103,7 @@ model Project {
   id                 String        @id @default(cuid())
   name               String
   nameKey            String        @unique
-  clientName         String?
-  clientId           String?
+  clientId           String
   referenceContactId String?
   status             ProjectStatus @default(ACTIVE)
   contractNumber     String?
@@ -121,7 +120,7 @@ model Project {
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
 
-  client           Client?        @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  client           Client         @relation(fields: [clientId], references: [id], onDelete: Restrict)
   referenceContact ClientContact? @relation(fields: [referenceContactId], references: [id], onDelete: SetNull)
 
   bills             Bill[]
@@ -151,30 +150,9 @@ model Supplier {
   document  String?
   createdAt DateTime @default(now())
 
-  bills    Bill[]
-  invoices Invoice[]
+  bills Bill[]
 
   @@map("suppliers")
-}
-
-model Invoice {
-  id          String        @id @default(cuid())
-  number      String
-  companyId   String
-  supplierId  String?
-  dueDate     DateTime
-  paymentDate DateTime?
-  status      PaymentStatus @default(PENDING)
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
-
-  company  Company   @relation(fields: [companyId], references: [id])
-  supplier Supplier? @relation(fields: [supplierId], references: [id])
-  bills    Bill[]
-
-  @@index([companyId, dueDate])
-  @@index([supplierId])
-  @@map("invoices")
 }
 
 model BillGroup {
@@ -193,29 +171,23 @@ model Bill {
   digitableLine     String?
   installmentLabel  String?
   installmentNumber Int?
-  grossAmount       Decimal       @db.Decimal(12, 2)
-  netAmount         Decimal       @db.Decimal(12, 2)
+  amount            Decimal       @db.Decimal(12, 2)
   issueDate         DateTime?
   dueDate           DateTime
   paymentDate       DateTime?
   status            PaymentStatus @default(PENDING)
-  hasTaxWithholding Boolean       @default(false)
 
   companyId  String
   projectId  String?
   categoryId String
   supplierId String
-  invoiceId  String?
   groupId    String?
 
   company  Company    @relation(fields: [companyId], references: [id])
   project  Project?   @relation(fields: [projectId], references: [id])
   category Category   @relation(fields: [categoryId], references: [id])
   supplier Supplier   @relation(fields: [supplierId], references: [id])
-  invoice  Invoice?   @relation(fields: [invoiceId], references: [id])
   group    BillGroup? @relation(fields: [groupId], references: [id])
-
-  taxWithholdings TaxWithholding[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -227,29 +199,13 @@ model Bill {
   @@index([projectId])
   @@index([categoryId])
   @@index([supplierId])
-  @@index([invoiceId])
   @@map("bills")
-}
-
-model TaxWithholding {
-  id     String  @id @default(cuid())
-  billId String
-  type   TaxType
-  amount Decimal @db.Decimal(12, 2)
-
-  bill Bill @relation(fields: [billId], references: [id], onDelete: Cascade)
-
-  createdAt DateTime @default(now())
-
-  @@unique([billId, type])
-  @@map("tax_withholdings")
 }
 
 model Receivable {
   id          String        @id @default(cuid())
   number      String?
   description String
-  clientName  String
   grossAmount Decimal       @db.Decimal(12, 2)
   netAmount   Decimal       @db.Decimal(12, 2)
   competence  DateTime
@@ -260,9 +216,11 @@ model Receivable {
 
   companyId String
   projectId String?
+  clientId  String
 
   company Company  @relation(fields: [companyId], references: [id])
   project Project? @relation(fields: [projectId], references: [id])
+  client  Client   @relation(fields: [clientId], references: [id], onDelete: Restrict)
 
   withholdings ReceivableWithholding[]
 
@@ -274,6 +232,7 @@ model Receivable {
   @@index([companyId, receiptDate])
   @@index([companyId, competence])
   @@index([projectId])
+  @@index([clientId])
   @@map("receivables")
 }
 

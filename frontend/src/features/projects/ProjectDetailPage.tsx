@@ -159,9 +159,7 @@ export function ProjectDetailPage() {
                         </Text>
                       )}
                     </Stack>
-                  ) : (
-                    project.clientName
-                  )}
+                  ) : null}
                 </Info>
                 <Info
                   label={

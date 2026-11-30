@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import {
   buildCreatePayload,
   emptyReceivableForm,
+  receivableDeleteBlockedReason,
   receivableFormValidation,
 } from './receivable-form.ts';
 
@@ -23,5 +24,15 @@ describe('formulário da NF de serviço', () => {
     assert.equal(payload.projectId, null);
     assert.equal(payload.number, 'NFS-1');
     assert.equal(payload.clientName, 'Cliente Avulso');
+  });
+});
+
+describe('exclusão bloqueada para NF recebida', () => {
+  it('bloqueia NF de serviço recebida', () => {
+    assert.equal(
+      receivableDeleteBlockedReason({ status: 'PAID' }),
+      'NF de serviço recebida não pode ser excluída; estorne o recebimento antes',
+    );
+    assert.equal(receivableDeleteBlockedReason({ status: 'PENDING' }), null);
   });
 });

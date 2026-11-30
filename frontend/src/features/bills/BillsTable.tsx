@@ -16,7 +16,7 @@ import { formatDigitableLine } from '../../lib/digitable-line';
 import { sumMoney } from '../../lib/money';
 import type { Bill, BillGroupSummary } from '../../api/types';
 import { BillRowActions } from './BillRowActions';
-import { nfLabel } from './bill-form';
+import { groupDeleteBlockedReason, nfLabel } from './bill-form';
 import classes from './BillsTable.module.css';
 
 interface BillsTableProps {
@@ -110,7 +110,7 @@ export function BillsTable({
       return next;
     });
 
-  const total = sumMoney(bills.map((bill) => bill.netAmount));
+  const total = sumMoney(bills.map((bill) => bill.amount));
   const columnCount = canWrite ? 9 : 8;
 
   const billCells = (bill: Bill, child: boolean) => (
@@ -143,7 +143,7 @@ export function BillsTable({
       <td>{bill.category.name}</td>
       <td>{formatDate(bill.issueDate)}</td>
       <td>
-        {formatDate(bill.effectiveDueDate)}
+        {formatDate(bill.dueDate)}
         {bill.paymentDate && (
           <span className={classes.secondary}>
             Pago em {formatDate(bill.paymentDate)}
@@ -151,7 +151,7 @@ export function BillsTable({
         )}
       </td>
       <td className={classes.numeric}>
-        <MoneyText value={bill.netAmount} />
+        <MoneyText value={bill.amount} />
       </td>
       <td className={classes.center}>
         <DigitableLineCopy line={bill.digitableLine} />
@@ -199,7 +199,7 @@ export function BillsTable({
             const { group, bills: members } = row;
             const [first] = members;
             const open = expanded.has(group.id);
-            const monthTotal = sumMoney(members.map((bill) => bill.netAmount));
+            const monthTotal = sumMoney(members.map((bill) => bill.amount));
 
             return (
               <Fragment key={group.id}>
@@ -274,13 +274,26 @@ export function BillsTable({
                           </ActionIcon>
                         </Menu.Target>
                         <Menu.Dropdown>
-                          <Menu.Item
-                            color="red"
-                            leftSection={<IconTrash size={15} />}
-                            onClick={() => onDeleteGroup(group, members)}
+                          <Tooltip
+                            label={groupDeleteBlockedReason(group)}
+                            disabled={!groupDeleteBlockedReason(group)}
+                            withArrow
+                            multiline
+                            w={240}
                           >
-                            Excluir NF
-                          </Menu.Item>
+                            <div>
+                              <Menu.Item
+                                color="red"
+                                leftSection={<IconTrash size={15} />}
+                                disabled={Boolean(
+                                  groupDeleteBlockedReason(group),
+                                )}
+                                onClick={() => onDeleteGroup(group, members)}
+                              >
+                                Excluir NF
+                              </Menu.Item>
+                            </div>
+                          </Tooltip>
                         </Menu.Dropdown>
                       </Menu>
                     </td>

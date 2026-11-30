@@ -8,7 +8,6 @@ import {
   BaseFixtures,
   billPayload,
   createBaseFixtures,
-  createLegacyBill,
   installmentsPayload,
   receivablePayload,
 } from './helpers/fixtures';
@@ -48,15 +47,20 @@ describe('Relatórios (/reports)', () => {
       .send({ paymentDate: '2026-07-03' })
       .expect(200);
 
-    await createLegacyBill(context.prisma, fixtures, {
-      documentNumber: 'NF-COM-RETENCAO',
-      grossAmount: '2500.00',
-      issueDate: '2026-07-10',
-      dueDate: '2026-08-10',
-      projectId: fixtures.projectB,
-      categoryId: fixtures.categoryAlt,
-      withholdings: [{ type: 'INSS', amount: '250.00' }],
-    });
+    await server()
+      .post('/bills')
+      .send(
+        billPayload(fixtures, {
+          documentNumber: 'NF-COM-RETENCAO',
+          description: 'NF-COM-RETENCAO',
+          amount: '2250.00',
+          issueDate: '2026-07-10',
+          dueDate: '2026-08-10',
+          projectId: fixtures.projectB,
+          categoryId: fixtures.categoryAlt,
+        }),
+      )
+      .expect(201);
 
     await server()
       .post('/bills')
@@ -163,7 +167,7 @@ describe('Relatórios (/reports)', () => {
     await context.prisma.receivable.create({
       data: {
         description: 'Recebível antigo sem obra',
-        clientName: 'Cliente Antigo',
+        clientId: fixtures.clientA,
         grossAmount: '600.00',
         netAmount: '600.00',
         competence: new Date('2026-09-01'),
@@ -191,9 +195,9 @@ describe('Relatórios (/reports)', () => {
 
   const MONTHS = ['2026-06', '2026-07', '2026-08', '2026-09'];
 
-  const sumOf = (rows: { netAmount: string }[]) =>
+  const sumOf = (rows: Record<string, string>[], field: string) =>
     rows
-      .reduce((acc, row) => acc + Math.round(Number(row.netAmount) * 100), 0)
+      .reduce((acc, row) => acc + Math.round(Number(row[field]) * 100), 0)
       .toString();
 
   const cents = (value: string) => Math.round(Number(value) * 100).toString();
@@ -378,8 +382,12 @@ describe('Relatórios (/reports)', () => {
               .get(`/receivables?month=${month}&${basis.notes}${company}`)
               .expect(200);
 
-            expect(cents(meses[month].outflow)).toBe(sumOf(bills.body));
-            expect(cents(meses[month].inflow)).toBe(sumOf(notes.body));
+            expect(cents(meses[month].outflow)).toBe(
+              sumOf(bills.body, 'amount'),
+            );
+            expect(cents(meses[month].inflow)).toBe(
+              sumOf(notes.body, 'netAmount'),
+            );
           }
         }
       }
@@ -456,25 +464,6 @@ describe('Relatórios (/reports)', () => {
       });
     });
 
-    it('mostra as retenções antigas dos boletos num bloco separado, fora dos totais', async () => {
-      const response = await server()
-        .get('/reports/withholdings?from=2026-06&to=2026-09')
-        .expect(200);
-
-      expect(response.body.totals.total).toBe('1800.00');
-      expect(response.body.legacy.totals).toEqual({
-        billCount: 1,
-        total: '250.00',
-        byType: [{ type: 'INSS', amount: '250.00' }],
-      });
-      expect(response.body.legacy.bills[0]).toMatchObject({
-        documentNumber: 'NF-COM-RETENCAO',
-        grossAmount: '2500.00',
-        netAmount: '2250.00',
-        amountsByType: { INSS: '250.00', ISS: '0.00' },
-      });
-    });
-
     it('em caixa usa a data de recebimento da NF de serviço', async () => {
       const response = await server()
         .get('/reports/withholdings?from=2026-06&to=2026-09&regime=cash')
@@ -495,7 +484,7 @@ describe('Relatórios (/reports)', () => {
 
       expect(response.body.totals.total).toBe('0.00');
       expect(response.body.invoices).toHaveLength(0);
-      expect(response.body.legacy.bills).toHaveLength(0);
+      expect(response.body).not.toHaveProperty('legacy');
     });
   });
 
@@ -517,7 +506,7 @@ describe('Relatórios (/reports)', () => {
         },
         received: '10370.00',
         outstanding: '0.00',
-        result: '7870.00',
+        result: '8120.00',
       });
       expect(alfa).toMatchObject({
         name: 'Obra Alfa',
@@ -532,7 +521,7 @@ describe('Relatórios (/reports)', () => {
       });
     });
 
-    it('usa o valor bruto das contas antigas e quebra o custo por categoria', async () => {
+    it('quebra o custo dos boletos por categoria', async () => {
       const response = await server()
         .get('/reports/project-results?from=2026-06&to=2026-09')
         .expect(200);
@@ -540,13 +529,13 @@ describe('Relatórios (/reports)', () => {
       const [beta, alfa] = response.body.projects;
       expect(beta.cost).toEqual({
         billCount: 1,
-        total: '2500.00',
+        total: '2250.00',
         byCategory: [
           {
             categoryId: fixtures.categoryAlt,
             name: 'Locação de Equipamentos',
             billCount: 1,
-            total: '2500.00',
+            total: '2250.00',
           },
         ],
       });
@@ -585,10 +574,10 @@ describe('Relatórios (/reports)', () => {
         },
         received: '15970.00',
         outstanding: '3800.00',
-        projectCost: '4500.00',
+        projectCost: '4250.00',
         administrativeCost: '500.00',
-        cost: '5000.00',
-        result: '10970.00',
+        cost: '4750.00',
+        result: '11220.00',
       });
     });
 

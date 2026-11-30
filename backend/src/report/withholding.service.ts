@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { Prisma, TaxType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CashflowRegime } from '../bill/dto/list-bills-query.dto';
-import { billEffectiveDate, billPeriodWhere } from '../common/bill-period.util';
 import { monthRange, resolveReportMonths } from '../common/period.util';
 import { receivablePeriodWhere } from '../common/receivable-period.util';
 import { ReportPeriodQueryDto } from './dto/report-period-query.dto';
@@ -68,6 +67,7 @@ export class WithholdingService {
       include: {
         company: { select: { id: true, legalName: true, cnpj: true } },
         project: { select: { id: true, name: true } },
+        client: { select: { name: true } },
         withholdings: { select: { type: true, amount: true } },
       },
       orderBy: [{ competence: 'asc' }, { number: 'asc' }],
@@ -153,7 +153,7 @@ export class WithholdingService {
         cnpj: invoice.company.cnpj,
         projectId: invoice.project?.id ?? null,
         projectName: invoice.project?.name ?? null,
-        clientName: invoice.clientName,
+        clientName: invoice.client.name,
         competence: invoice.competence,
         issueDate: invoice.issueDate,
         receiptDate: invoice.receiptDate,
@@ -168,72 +168,6 @@ export class WithholdingService {
         ...serializeGroup(overall),
         grossAmount: grossTotal.toFixed(2),
         netAmount: netTotal.toFixed(2),
-      },
-      legacy: await this.legacyBills(start, end, regime, query),
-    };
-  }
-
-  private async legacyBills(
-    start: Date,
-    end: Date,
-    regime: CashflowRegime,
-    query: ReportPeriodQueryDto,
-  ) {
-    const bills = await this.prisma.bill.findMany({
-      where: {
-        AND: [
-          { hasTaxWithholding: true },
-          billPeriodWhere(start, end, regime),
-          query.companyId ? { companyId: query.companyId } : {},
-          query.projectId ? { projectId: query.projectId } : {},
-        ],
-      },
-      select: {
-        id: true,
-        documentNumber: true,
-        grossAmount: true,
-        netAmount: true,
-        issueDate: true,
-        dueDate: true,
-        paymentDate: true,
-        company: { select: { id: true, legalName: true, cnpj: true } },
-        supplier: { select: { name: true } },
-        invoice: { select: { dueDate: true, paymentDate: true } },
-        taxWithholdings: { select: { type: true, amount: true } },
-      },
-      orderBy: { issueDate: 'asc' },
-    });
-
-    const overall: Group = {
-      id: null,
-      invoiceCount: 0,
-      total: zero(),
-      byType: new Map(),
-    };
-    for (const bill of bills) {
-      for (const withholding of bill.taxWithholdings) {
-        addTo(overall, withholding.type, withholding.amount);
-      }
-    }
-
-    return {
-      bills: bills.map((bill) => ({
-        id: bill.id,
-        documentNumber: bill.documentNumber,
-        companyId: bill.company.id,
-        legalName: bill.company.legalName,
-        cnpj: bill.company.cnpj,
-        supplierName: bill.supplier.name,
-        referenceDate: billEffectiveDate(bill, regime),
-        grossAmount: bill.grossAmount.toFixed(2),
-        withholdingTotal: bill.grossAmount.minus(bill.netAmount).toFixed(2),
-        netAmount: bill.netAmount.toFixed(2),
-        amountsByType: amountsByType(bill.taxWithholdings),
-      })),
-      totals: {
-        billCount: bills.length,
-        total: overall.total.toFixed(2),
-        byType: serializeByType(overall.byType),
       },
     };
   }

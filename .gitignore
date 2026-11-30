@@ -10,6 +10,8 @@ build/
 
 backups/
 deploy/root.crt
+deploy/rclone/*
+!deploy/rclone/.gitkeep
 
 .vscode/
 .idea/
@@ -24,3 +26,7 @@ desktop.ini
 logs/
 
 coverage/
+
+.claude/
+CLAUDE.md
+CLAUDE.local.md

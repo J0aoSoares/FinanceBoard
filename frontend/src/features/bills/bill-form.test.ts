@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  billDeleteBlockedReason,
   billFormValidation,
   buildInstallmentsPayload,
   buildNfUpdatePayload,
@@ -9,6 +10,7 @@ import {
   duplicateQueryFor,
   emptyBillForm,
   generateRows,
+  groupDeleteBlockedReason,
   nextRow,
   nfIdentityChanged,
   totalDifference,
@@ -344,5 +346,20 @@ describe('aviso de NF já cadastrada', () => {
       }),
       'NF 1088 — emitida em 12/09/2026, lançada em 15/09/2026 (3 boletos, R$ 4.500,00) · Terraplenagem',
     );
+  });
+});
+
+describe('exclusão bloqueada para lançamento pago', () => {
+  it('bloqueia boleto pago e NF com algum boleto pago', () => {
+    assert.equal(
+      billDeleteBlockedReason({ effectiveStatus: 'PAID' }),
+      'Boleto pago não pode ser excluído; estorne o pagamento antes',
+    );
+    assert.equal(billDeleteBlockedReason({ effectiveStatus: 'OVERDUE' }), null);
+    assert.equal(
+      groupDeleteBlockedReason({ paidCount: 1 }),
+      'NF com boleto pago não pode ser excluída; estorne os pagamentos antes',
+    );
+    assert.equal(groupDeleteBlockedReason({ paidCount: 0 }), null);
   });
 });

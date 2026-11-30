@@ -1,4 +1,4 @@
-import { ActionIcon, Menu } from '@mantine/core';
+import { ActionIcon, Menu, Tooltip } from '@mantine/core';
 import {
   IconArrowBackUp,
   IconCash,
@@ -7,6 +7,7 @@ import {
   IconTrash,
 } from '@tabler/icons-react';
 import type { Bill } from '../../api/types';
+import { billDeleteBlockedReason } from './bill-form';
 
 interface BillRowActionsProps {
   bill: Bill;
@@ -24,6 +25,7 @@ export function BillRowActions({
   onDelete,
 }: BillRowActionsProps) {
   const paid = bill.effectiveStatus === 'PAID';
+  const deleteBlocked = billDeleteBlockedReason(bill);
 
   return (
     <Menu position="bottom-end" withinPortal shadow="md">
@@ -53,13 +55,24 @@ export function BillRowActions({
           {paid ? 'Completar dados da NF' : 'Editar'}
         </Menu.Item>
 
-        <Menu.Item
-          color="red"
-          leftSection={<IconTrash size={15} />}
-          onClick={onDelete}
+        <Tooltip
+          label={deleteBlocked}
+          disabled={!deleteBlocked}
+          withArrow
+          multiline
+          w={240}
         >
-          Excluir
-        </Menu.Item>
+          <div>
+            <Menu.Item
+              color="red"
+              leftSection={<IconTrash size={15} />}
+              disabled={Boolean(deleteBlocked)}
+              onClick={onDelete}
+            >
+              Excluir
+            </Menu.Item>
+          </div>
+        </Tooltip>
       </Menu.Dropdown>
     </Menu>
   );

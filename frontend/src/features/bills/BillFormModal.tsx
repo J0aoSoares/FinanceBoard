@@ -37,7 +37,6 @@ import {
   duplicateDescription,
   duplicateQueryFor,
   emptyBillForm,
-  hasLegacyWithholdings,
   nfIdentityChanged,
   type BillFormValues,
 } from './bill-form';
@@ -81,7 +80,6 @@ export function BillFormModal({
 
   const values = form.getValues();
   const isEditing = bill !== null;
-  const legacy = hasLegacyWithholdings(bill);
   const nfOnly = isEditing && bill.status === 'PAID';
   const grouped = isEditing && (bill.group?.billCount ?? 1) > 1;
   const pending = createInstallments.isPending || updateBill.isPending;
@@ -197,16 +195,6 @@ export function BillFormModal({
               mudar o restante, estorne o pagamento antes.
             </Alert>
           )}
-          {legacy && (
-            <Alert
-              color="yellow"
-              variant="light"
-              icon={<IconInfoCircle size={18} />}
-            >
-              Este boleto tem retenções do modelo anterior; o valor não pode ser
-              alterado. Os demais campos podem ser editados.
-            </Alert>
-          )}
 
           <Grid gap="sm">
             <Grid.Col span={{ base: 12, sm: 6 }}>
@@ -283,7 +271,6 @@ export function BillFormModal({
               <InstallmentsEditor
                 form={form}
                 editing={isEditing}
-                amountLocked={legacy}
               />
             </>
           )}

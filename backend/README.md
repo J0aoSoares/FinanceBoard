@@ -15,7 +15,6 @@ Referência das rotas do backend. Base: `http://localhost:3000`.
 - [Fornecedores](#fornecedores-suppliers)
 - [Categorias](#categorias-categories)
 - [Boletos](#boletos-bills)
-- [Faturas (fora da interface)](#faturas-invoices)
 - [Contas a Receber](#contas-a-receber-receivables)
 - [Faturas emitidas e caução](#faturas-emitidas-e-caução-project-billings-retainage-releases-banks)
 - [Relatórios](#relatórios-reports)
@@ -434,11 +433,9 @@ Além dos campos do registro e das relações, cada boleto traz `effectiveStatus
 
 ---
 
-## Faturas (`/invoices`)
+## Módulo de faturas antigo (removido)
 
-**Fora da interface.** Contas a pagar agrupadas de fornecedor; não confundir com as [faturas emitidas contra obras](#faturas-emitidas-e-caução-project-billings-retainage-releases-banks). O módulo continua no backend por compatibilidade — a decisão de removê-lo é separada —, mas o frontend não o usa e o seed não cria faturas. A migração `20260929120100_detach_bills_from_invoices` desvinculou os boletos que estavam em faturas, preservando o vencimento, o status e a data de pagamento que valiam para cada um. Desde então os boletos se comportam pelas próprias datas.
-
-As rotas (`POST/GET/PATCH/DELETE /invoices`, `POST/DELETE /invoices/:id/payment`) seguem funcionando e cobertas por `invoice.e2e-spec.ts`. Um boleto dentro de fatura herda o vencimento e o status dela e só pode ser pago pela fatura.
+As rotas `/invoices` (contas a pagar agrupadas de fornecedor, que nunca chegaram à interface) foram removidas pela migração `20261116120000_drop_legacy_invoices`, junto com a tabela `invoices` e `bills.invoiceId`. A migração **aborta sem apagar nada** se ainda houver fatura antiga ou boleto ligado a ela. Boletos usam só as próprias datas e status; a resposta não tem mais `effectiveDueDate`. Não confundir com as [faturas emitidas contra obras](#faturas-emitidas-e-caução-project-billings-retainage-releases-banks), que continuam.
 
 ---
 
@@ -501,7 +498,7 @@ O valor esperado no recebimento é o **líquido**, e é ele que entra no fluxo d
 
 ## Faturas emitidas e caução (`/project-billings`, `/retainage-releases`, `/banks`)
 
-Fatura emitida **pela empresa contra uma obra** — um recebível, ao lado das NFs de serviço. Não tem relação com o módulo antigo `/invoices` (contas a pagar de fornecedor, fora da interface). Na interface, a aba se chama **Faturas**.
+Fatura emitida **pela empresa contra uma obra** — um recebível, ao lado das NFs de serviço. Não tem relação com o módulo antigo `/invoices`, já removido. Na interface, a aba se chama **Faturas**.
 
 ```json
 {

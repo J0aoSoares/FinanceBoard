@@ -25,6 +25,7 @@ import { UpdateReceivableDto } from './dto/update-receivable.dto';
 const receivableInclude = {
   company: true,
   project: { include: { client: { select: { id: true, name: true } } } },
+  client: { select: { id: true, name: true, document: true } },
   withholdings: { orderBy: { type: 'asc' } },
 } satisfies Prisma.ReceivableInclude;
 
@@ -52,7 +53,7 @@ export class ReceivableService {
         data: {
           number: dto.number,
           description: dto.description,
-          clientName: dto.clientName,
+          clientId: dto.clientId,
           grossAmount,
           netAmount,
           competence: this.competenceDate(dto.competence),
@@ -85,8 +86,8 @@ export class ReceivableService {
     if (query.projectId) {
       filters.push({ projectId: query.projectId });
     }
-    if (query.clientName) {
-      filters.push({ clientName: query.clientName });
+    if (query.clientId) {
+      filters.push({ clientId: query.clientId });
     }
     if (query.status === BillStatusFilter.PAID) {
       filters.push({ status: PaymentStatus.PAID });
@@ -130,16 +131,6 @@ export class ReceivableService {
       return { receiptDate: range };
     }
     return { issueDate: range };
-  }
-
-  async clientNames(companyId?: string) {
-    const rows = await this.prisma.receivable.findMany({
-      where: companyId ? { companyId } : undefined,
-      distinct: ['clientName'],
-      select: { clientName: true },
-      orderBy: { clientName: 'asc' },
-    });
-    return rows.map((row) => row.clientName);
   }
 
   async summary(projectId: string) {
@@ -241,7 +232,7 @@ export class ReceivableService {
         data: {
           number: dto.number,
           description: dto.description,
-          clientName: dto.clientName,
+          clientId: dto.clientId,
           grossAmount,
           netAmount,
           competence: dto.competence
@@ -310,6 +301,18 @@ export class ReceivableService {
   }
 
   async remove(id: string) {
+    const existing = await this.prisma.receivable.findUnique({
+      where: { id },
+    });
+    if (!existing) {
+      throw new NotFoundException(NOT_FOUND);
+    }
+    if (existing.status === PaymentStatus.PAID) {
+      throw new ConflictException(
+        'Não é possível excluir uma NF de serviço recebida; estorne o recebimento antes',
+      );
+    }
+
     try {
       await this.prisma.receivable.delete({ where: { id } });
     } catch (error) {
@@ -402,6 +405,9 @@ export class ReceivableService {
         }
         if (field.includes('projectId')) {
           return new BadRequestException('Obra informada não existe');
+        }
+        if (field.includes('clientId')) {
+          return new BadRequestException('Tomador informado não existe');
         }
         return new BadRequestException('Registro relacionado não existe');
       }

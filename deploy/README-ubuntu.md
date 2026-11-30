@@ -8,7 +8,8 @@ Guia para transformar o notebook antigo da empresa num servidor Ubuntu rodando 2
    ├─ postgres   banco (só visível dentro do Docker)
    ├─ api        NestJS
    ├─ web        Caddy: site + /api → api + HTTPS      ← portas 80 e 443
-   └─ backup     pg_dump diário em ~/financeboard/backups (30 dias)
+   ├─ backup     pg_dump diário em ~/financeboard/backups (30 dias)
+   └─ backup-offsite  cópia para Google Drive/OneDrive (rclone, 90 dias)
 
 [PC 1] ─┐
         ├─ navegador → https://financeboard.local
@@ -212,7 +213,7 @@ Confira o estado:
 ./deploy/fb.sh ps
 ```
 
-Esperado: `migrate` **Exited (0)**; `postgres`, `api`, `web` e `backup` em **Up**, com `postgres` e `api` marcados *healthy*.
+Esperado: `migrate` **Exited (0)**; `postgres`, `api`, `web`, `backup` e `backup-offsite` em **Up**, com `postgres` e `api` marcados *healthy*.
 
 Teste ali mesmo no servidor:
 
@@ -278,13 +279,56 @@ Por SSH, do seu PC. Todos a partir de `~/financeboard`.
 
 Ficam em `~/financeboard/backups/financeboard-AAAAMMDD-HHMM.sql.gz`, um por dia, 30 dias. Quem os gera é o container, então pertencem ao root — mas saem legíveis para o seu usuário, dá para copiá-los sem `sudo`.
 
-**Copie essa pasta para fora do notebook periodicamente** — o backup protege contra erro de digitação e disco ruim, não contra o notebook sumir. O jeito mais simples é puxar de um dos PCs, pelo PowerShell:
+O backup local protege contra erro de digitação, não contra o notebook sumir ou o disco morrer. Por isso existe o **backup externo**: o serviço `backup-offsite` copia os arquivos para o Google Drive ou o OneDrive a cada 6 horas, com o [rclone](https://rclone.org). Enquanto ele não estiver configurado, os logs mostram `AVISO: backup externo não configurado` a cada execução.
 
-```powershell
-scp -r seu-usuario@192.168.1.50:financeboard/backups $HOME\OneDrive\FinanceBoard-backups
+#### Configurar o backup externo (uma vez)
+
+O login no Google/Microsoft precisa de navegador, que o servidor não tem. O rclone resolve isso gerando a autorização no seu PC.
+
+1. **No seu PC (Windows)**, instale o rclone: `winget install Rclone.Rclone` (feche e abra o PowerShell depois).
+2. **No servidor**, abra o assistente:
+
+   ```bash
+   cd ~/financeboard
+   docker run --rm -it -v ~/financeboard/deploy/rclone:/config/rclone rclone/rclone:1.68.2 config
+   ```
+
+   - `n` (novo destino) → nome: `nuvem`
+   - Tipo: `drive` para Google Drive, ou `onedrive` para OneDrive
+   - `client_id` e `client_secret`: Enter (vazio)
+   - Google Drive, `scope`: escolha **`drive.file`** (o rclone só enxerga o que ele mesmo criou)
+   - `Edit advanced config?` → `n`
+   - `Use web browser to automatically authenticate?` → **`n`**. O assistente mostra um comando `rclone authorize "..."`.
+3. **No seu PC**, rode esse comando exatamente como apareceu. O navegador abre, você entra na conta da empresa e autoriza; o PowerShell imprime um token. Copie tudo entre `--->` e `<---` e cole no servidor.
+4. OneDrive pergunta ainda o tipo de conta (pessoal ou empresarial): escolha o seu e confirme a unidade sugerida. Termine com `y` e `q`.
+5. Em `.env.production`, aponte a pasta de destino:
+
+   ```bash
+   BACKUP_REMOTE=nuvem:FinanceBoard-backups
+   BACKUP_REMOTE_KEEP_DAYS=90
+   ```
+
+6. Suba e confira:
+
+   ```bash
+   ./deploy/fb.sh up -d
+   ./deploy/fb.sh logs backup-offsite
+   ```
+
+   Esperado: `backup externo ok: nuvem:FinanceBoard-backups`. A pasta aparece no Drive/OneDrive com os `.sql.gz`. No destino eles ficam `BACKUP_REMOTE_KEEP_DAYS` dias (padrão 90).
+
+O arquivo `deploy/rclone/rclone.conf` guarda a autorização da conta: não vai para o git (está no `.gitignore`) e não deve ser compartilhado. Para revogar, remova o acesso do "rclone" na conta Google/Microsoft.
+
+#### Verificação mensal da restauração
+
+Backup que nunca foi restaurado é só esperança. **Uma vez por mês**, rode:
+
+```bash
+cd ~/financeboard
+bash deploy/verify-restore.sh
 ```
 
-Para automatizar de verdade, o [rclone](https://rclone.org) envia direto para Google Drive/OneDrive a partir do servidor — me chame quando quiser montar isso.
+Ele restaura o backup mais recente num banco temporário (`financeboard_restore_check`), compara a quantidade de registros das tabelas principais com o banco em uso e apaga o temporário no fim — o banco da empresa não é tocado. Termina com `OK: backup restaurado e conferido` ou com `FALHA: …` e o motivo (arquivo corrompido, tabela faltando ou tabela vazia no backup). Em caso de falha, me chame antes de depender desse backup.
 
 **Restaurar** (substitui o banco atual pelo do arquivo — tenha certeza):
 

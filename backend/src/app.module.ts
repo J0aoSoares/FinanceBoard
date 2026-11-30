@@ -12,7 +12,6 @@ import { ClientModule } from './client/client.module';
 import { SupplierModule } from './supplier/supplier.module';
 import { CategoryModule } from './category/category.module';
 import { BillModule } from './bill/bill.module';
-import { InvoiceModule } from './invoice/invoice.module';
 import { ReceivableModule } from './receivable/receivable.module';
 import { ProjectBillingModule } from './project-billing/project-billing.module';
 import { BankModule } from './bank/bank.module';
@@ -34,7 +33,6 @@ import { validateEnv } from './config/env.validation';
     SupplierModule,
     CategoryModule,
     BillModule,
-    InvoiceModule,
     ReceivableModule,
     ProjectBillingModule,
     BankModule,

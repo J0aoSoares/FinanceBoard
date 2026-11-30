@@ -7,6 +7,7 @@ import {
   IconTrash,
 } from '@tabler/icons-react';
 import type { Receivable } from '../../api/types';
+import { receivableDeleteBlockedReason } from './receivable-form';
 
 interface ReceivableRowActionsProps {
   receivable: Receivable;
@@ -24,6 +25,7 @@ export function ReceivableRowActions({
   onDelete,
 }: ReceivableRowActionsProps) {
   const received = receivable.status === 'PAID';
+  const deleteBlocked = receivableDeleteBlockedReason(receivable);
 
   return (
     <Menu position="bottom-end" withinPortal shadow="md">
@@ -68,13 +70,24 @@ export function ReceivableRowActions({
           </div>
         </Tooltip>
 
-        <Menu.Item
-          color="red"
-          leftSection={<IconTrash size={15} />}
-          onClick={onDelete}
+        <Tooltip
+          label={deleteBlocked}
+          disabled={!deleteBlocked}
+          withArrow
+          multiline
+          w={240}
         >
-          Excluir
-        </Menu.Item>
+          <div>
+            <Menu.Item
+              color="red"
+              leftSection={<IconTrash size={15} />}
+              disabled={Boolean(deleteBlocked)}
+              onClick={onDelete}
+            >
+              Excluir
+            </Menu.Item>
+          </div>
+        </Tooltip>
       </Menu.Dropdown>
     </Menu>
   );

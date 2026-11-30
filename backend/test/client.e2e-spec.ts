@@ -1,6 +1,4 @@
 import { UserRole } from '@prisma/client';
-import { readFileSync } from 'fs';
-import { resolve } from 'path';
 import {
   TestContext,
   closeTestApp,
@@ -428,66 +426,6 @@ describe('Clientes (/clients) e obra com cliente (/projects)', () => {
         .get(`/projects/${created.body.id}`)
         .expect(200);
       expect(project.body.referenceContactId).toBeNull();
-    });
-  });
-
-  describe('migração das obras antigas', () => {
-    const linkMigration = readFileSync(
-      resolve(
-        __dirname,
-        '../prisma/migrations/20261015120100_link_projects_to_clients/migration.sql',
-      ),
-      'utf8',
-    )
-      .split(/;\s*\r?\n\s*\r?\n/)
-      .map((statement) => statement.trim().replace(/;$/, ''))
-      .filter(Boolean);
-
-    it('cria um cliente por nome normalizado e liga cada obra ao cliente certo', async () => {
-      const legacy = [
-        ['Obra 1', 'Prefeitura Municipal'],
-        ['Obra 2', '  PREFEITURA   MUNICIPAL '],
-        ['Obra 3', 'Prefeitúra Municipal'],
-        ['Obra 4', 'Construtora Vale Verde'],
-        ['Obra 5', 'construtora vale verde'],
-        ['Obra 6', 'Mineradora'],
-      ];
-      for (const [index, [name, clientName]] of legacy.entries()) {
-        await context.prisma.project.create({
-          data: {
-            name,
-            nameKey: name.toLowerCase(),
-            clientName,
-            createdAt: new Date(Date.UTC(2026, 0, index + 1)),
-          },
-        });
-      }
-
-      for (const statement of linkMigration) {
-        await context.prisma.$executeRawUnsafe(statement);
-      }
-      for (const statement of linkMigration) {
-        await context.prisma.$executeRawUnsafe(statement);
-      }
-
-      const projects = await context.prisma.project.findMany({
-        where: { clientName: { not: null } },
-        include: { client: true },
-        orderBy: { name: 'asc' },
-      });
-      expect(
-        projects.map((project) => `${project.name}=${project.client?.name}`),
-      ).toEqual([
-        'Obra 1=Prefeitura Municipal',
-        'Obra 2=Prefeitura Municipal',
-        'Obra 3=Prefeitura Municipal',
-        'Obra 4=Construtora Vale Verde',
-        'Obra 5=Construtora Vale Verde',
-        'Obra 6=Mineradora',
-      ]);
-      expect(new Set(projects.slice(0, 3).map((p) => p.clientId)).size).toBe(1);
-      expect(await context.prisma.client.count()).toBe(5);
-      expect(projects[0].clientName).toBe('Prefeitura Municipal');
     });
   });
 

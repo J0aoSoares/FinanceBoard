@@ -1,11 +1,21 @@
 const REFRESH_TOKEN_KEY = 'financeboard.refreshToken';
 
 let accessToken: string | null = null;
+let sessionVersion = 0;
 
 const sessionExpiredListeners = new Set<() => void>();
 
 export function getAccessToken(): string | null {
   return accessToken;
+}
+
+export function getSessionVersion(): number {
+  return sessionVersion;
+}
+
+export function setAccessToken(token: string): void {
+  accessToken = token;
+  sessionVersion += 1;
 }
 
 export function getRefreshToken(): string | null {
@@ -21,6 +31,7 @@ export function setSession(tokens: {
   refreshToken: string;
 }): void {
   accessToken = tokens.accessToken;
+  sessionVersion += 1;
   try {
     localStorage.setItem(REFRESH_TOKEN_KEY, tokens.refreshToken);
   } catch {
@@ -30,6 +41,7 @@ export function setSession(tokens: {
 
 export function clearSession(): void {
   accessToken = null;
+  sessionVersion += 1;
   try {
     localStorage.removeItem(REFRESH_TOKEN_KEY);
   } catch {

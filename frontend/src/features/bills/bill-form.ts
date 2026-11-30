@@ -96,7 +96,7 @@ export const billToFormValues = (bill: Bill): BillFormValues => ({
     {
       label: bill.installmentLabel ?? '',
       dueDate: apiDate(bill.dueDate),
-      amount: bill.netAmount,
+      amount: bill.amount,
       digitableLine: bill.digitableLine
         ? formatDigitableLine(bill.digitableLine)
         : '',
@@ -120,9 +120,6 @@ export const billLabel = (bill: Bill) =>
   bill.installmentLabel && (bill.group?.billCount ?? 1) > 1
     ? `${nfLabel(bill.documentNumber)} · boleto ${bill.installmentLabel}`
     : nfLabel(bill.documentNumber);
-
-export const hasLegacyWithholdings = (bill: Bill | null) =>
-  bill !== null && bill.taxWithholdings.length > 0;
 
 const hasTotal = (values: Pick<BillFormValues, 'totalAmount'>) =>
   values.totalAmount.trim() !== '';
@@ -383,3 +380,15 @@ export function duplicateDescription(duplicate: BillDuplicate) {
     : '';
   return `${nfLabel(duplicate.documentNumber)} — ${issued}lançada em ${formatDate(duplicate.createdAt)} (${boletos}, ${formatCurrency(duplicate.totalAmount)}) · ${duplicate.companyName}`;
 }
+
+export const billDeleteBlockedReason = (
+  bill: Pick<Bill, 'effectiveStatus'>,
+): string | null =>
+  bill.effectiveStatus === 'PAID'
+    ? 'Boleto pago não pode ser excluído; estorne o pagamento antes'
+    : null;
+
+export const groupDeleteBlockedReason = (group: { paidCount: number }) =>
+  group.paidCount > 0
+    ? 'NF com boleto pago não pode ser excluída; estorne os pagamentos antes'
+    : null;

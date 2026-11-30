@@ -8,7 +8,6 @@ type BillPeriodSource = {
   issueDate: Date | null;
   dueDate: Date;
   paymentDate: Date | null;
-  invoice: { dueDate: Date; paymentDate: Date | null } | null;
 };
 
 export function billPeriodWhere(
@@ -19,21 +18,11 @@ export function billPeriodWhere(
   const range = { gte: start, lt: end };
 
   if (regime === CashflowRegime.CASH) {
-    return {
-      OR: [
-        { invoiceId: null, paymentDate: range },
-        { invoice: { paymentDate: range } },
-      ],
-    };
+    return { paymentDate: range };
   }
 
-  // Competência: emissão da NF; sem NF ainda, vale o vencimento do boleto.
   return {
-    OR: [
-      { invoiceId: null, issueDate: range },
-      { invoiceId: null, issueDate: null, dueDate: range },
-      { invoice: { dueDate: range } },
-    ],
+    OR: [{ issueDate: range }, { issueDate: null, dueDate: range }],
   };
 }
 
@@ -45,16 +34,12 @@ export function billDateBasisWhere(
   const range = { gte: start, lt: end };
 
   if (basis === BillDateBasis.ISSUE) {
-    return {
-      OR: [{ issueDate: range }, { issueDate: null, dueDate: range }],
-    };
+    return billPeriodWhere(start, end);
   }
   if (basis === BillDateBasis.PAYMENT) {
     return billPeriodWhere(start, end, CashflowRegime.CASH);
   }
-  return {
-    OR: [{ invoiceId: null, dueDate: range }, { invoice: { dueDate: range } }],
-  };
+  return { dueDate: range };
 }
 
 export function billEffectiveDate(
@@ -62,7 +47,7 @@ export function billEffectiveDate(
   regime?: CashflowRegime,
 ) {
   if (regime === CashflowRegime.CASH) {
-    return bill.invoice ? bill.invoice.paymentDate : bill.paymentDate;
+    return bill.paymentDate;
   }
-  return bill.invoice ? bill.invoice.dueDate : (bill.issueDate ?? bill.dueDate);
+  return bill.issueDate ?? bill.dueDate;
 }

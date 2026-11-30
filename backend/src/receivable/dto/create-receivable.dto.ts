@@ -36,10 +36,9 @@ export class CreateReceivableDto {
   @IsNotEmpty({ message: 'Descrição do serviço é obrigatória' })
   description!: string;
 
-  @Transform(trimmed)
-  @IsString({ message: 'Tomador deve ser um texto' })
+  @IsString({ message: 'Tomador deve ser um identificador válido' })
   @IsNotEmpty({ message: 'Tomador é obrigatório' })
-  clientName!: string;
+  clientId!: string;
 
   @Matches(MONEY_PATTERN, {
     message:

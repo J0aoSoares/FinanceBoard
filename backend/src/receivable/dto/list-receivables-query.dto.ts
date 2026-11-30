@@ -20,8 +20,8 @@ export class ListReceivablesQueryDto {
   projectId?: string;
 
   @IsOptional()
-  @IsString({ message: 'Tomador deve ser um texto' })
-  clientName?: string;
+  @IsString({ message: 'Tomador deve ser um identificador válido' })
+  clientId?: string;
 
   @IsOptional()
   @IsEnum(BillStatusFilter, {

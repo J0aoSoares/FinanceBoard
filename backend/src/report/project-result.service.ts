@@ -52,8 +52,7 @@ type Entry = {
 type ProjectInfo = {
   id: string;
   name: string;
-  clientName: string | null;
-  client: { name: string } | null;
+  client: { name: string };
   status: ProjectStatus;
 } | null;
 
@@ -119,7 +118,6 @@ export class ProjectResultService {
       select: {
         id: true,
         name: true,
-        clientName: true,
         client: { select: { name: true } },
         status: true,
       },
@@ -154,7 +152,7 @@ export class ProjectResultService {
           ],
         },
         select: {
-          grossAmount: true,
+          amount: true,
           project,
           category: { select: { id: true, name: true } },
         },
@@ -279,14 +277,14 @@ export class ProjectResultService {
     for (const bill of bills) {
       const cost = bill.project ? entryFor(bill.project).cost : administrative;
       cost.billCount += 1;
-      cost.total = cost.total.plus(bill.grossAmount);
+      cost.total = cost.total.plus(bill.amount);
       const category = cost.byCategory.get(bill.category.id) ?? {
         name: bill.category.name,
         billCount: 0,
         total: zero(),
       };
       category.billCount += 1;
-      category.total = category.total.plus(bill.grossAmount);
+      category.total = category.total.plus(bill.amount);
       cost.byCategory.set(bill.category.id, category);
     }
 
@@ -369,7 +367,7 @@ export class ProjectResultService {
     return {
       projectId: info?.id ?? null,
       name: info?.name ?? 'Receitas sem obra',
-      clientName: info?.client?.name ?? info?.clientName ?? null,
+      clientName: info?.client.name ?? null,
       status: info?.status ?? null,
       revenue: emptyRevenue(),
       received: zero(),

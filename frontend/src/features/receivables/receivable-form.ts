@@ -146,3 +146,10 @@ export function buildCreatePayload(
 export const buildUpdatePayload = (
   values: ReceivableFormValues,
 ): UpdateReceivableInput => buildCreatePayload(values);
+
+export const receivableDeleteBlockedReason = (
+  receivable: Pick<Receivable, 'status'>,
+): string | null =>
+  receivable.status === 'PAID'
+    ? 'NF de serviço recebida não pode ser excluída; estorne o recebimento antes'
+    : null;

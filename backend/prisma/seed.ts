@@ -201,6 +201,21 @@ const CLIENTS = [
       },
     ],
   },
+  {
+    personType: PersonType.COMPANY,
+    name: 'Loteadora Horizonte LTDA',
+    tradeName: 'Loteadora Horizonte',
+    document: '32165498000139',
+    email: 'contato@horizonte.example',
+    contacts: [
+      {
+        name: 'Renata Duarte',
+        role: ContactRole.FINANCE,
+        email: 'renata@horizonte.example',
+        isPrimary: true,
+      },
+    ],
+  },
 ];
 
 const PROJECTS = [
@@ -348,6 +363,19 @@ async function main() {
     projects.set(project.name, record.id);
   }
   const project = (name: string) => projects.get(name) as string;
+
+  const clientIdByName = (name: string) => {
+    const key = nameKey(name);
+    const found = CLIENTS.find(
+      (client) =>
+        nameKey(client.name) === key ||
+        (client.tradeName !== undefined && nameKey(client.tradeName) === key),
+    );
+    if (!found) {
+      throw new Error(`Seed: tomador sem cliente cadastrado: ${name}`);
+    }
+    return (clients.get(found.name) as { id: string }).id;
+  };
 
   const valeVerde = project('Terraplenagem Loteamento Vale Verde');
   const rodovia = project('Pavimentação Rodovia Municipal');
@@ -523,14 +551,12 @@ async function main() {
     return prisma.bill.create({
       data: {
         ...rest,
-        grossAmount: amount,
-        netAmount: amount,
+        amount,
         digitableLine: digitableLine ?? null,
         issueDate: new Date(rest.issueDate),
         dueDate: new Date(rest.dueDate),
         paymentDate: paymentDate ? new Date(paymentDate) : null,
         status: paymentDate ? PaymentStatus.PAID : PaymentStatus.PENDING,
-        hasTaxWithholding: false,
       },
     });
   }
@@ -571,8 +597,7 @@ async function main() {
         digitableLine,
         installmentLabel: label,
         installmentNumber: index + 1,
-        grossAmount: '4800.00',
-        netAmount: '4800.00',
+        amount: '4800.00',
         issueDate: new Date('2026-04-20'),
         dueDate: new Date(`${year}-${month}-15`),
         paymentDate: paid ? new Date(`${year}-${month}-14`) : null,
@@ -673,8 +698,14 @@ async function main() {
   ];
 
   for (const serviceInvoice of serviceInvoices) {
-    const { receiptDate, withholdings, competence, grossAmount, ...rest } =
-      serviceInvoice;
+    const {
+      receiptDate,
+      withholdings,
+      competence,
+      grossAmount,
+      clientName,
+      ...rest
+    } = serviceInvoice;
     const netAmount = withholdings
       .reduce(
         (acc, withholding) => acc.minus(withholding.amount),
@@ -684,6 +715,7 @@ async function main() {
     await prisma.receivable.create({
       data: {
         ...rest,
+        clientId: clientIdByName(clientName),
         grossAmount,
         netAmount,
         competence: new Date(`${competence}-01`),

@@ -9,7 +9,11 @@ function parseOrigins(raw: string): string[] {
     .filter((origin) => origin.length > 0);
 }
 
+export const TRUSTED_PROXY_HOPS = 1;
+
 export function configureApp(app: INestApplication) {
+  app.getHttpAdapter().getInstance().set('trust proxy', TRUSTED_PROXY_HOPS);
+
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
