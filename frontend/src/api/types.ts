@@ -352,12 +352,62 @@ export interface InstallmentInput extends Partial<PaymentDetailsInput> {
   paymentDate?: string;
 }
 
-export interface CreateInstallmentsInput extends BillFieldsInput {
+export interface NewSupplierInput {
+  name: string;
+  document: string;
+}
+
+export interface CreateInstallmentsInput extends Omit<
+  BillFieldsInput,
+  'supplierId'
+> {
+  supplierId?: string;
+  newSupplier?: NewSupplierInput;
+  accessKey?: string;
   totalAmount?: Money;
   installments: InstallmentInput[];
 }
 
 export type BillDateBasis = 'issue' | 'due' | 'payment';
+
+export type NfeWarningCode =
+  | 'NEW_SUPPLIER'
+  | 'SUPPLIER_DOCUMENT_LINKED'
+  | 'AMOUNT_MISMATCH'
+  | 'MISSING_DUE_DATE'
+  | 'POSSIBLE_DUPLICATE'
+  | 'NOT_AUTHORIZED';
+
+export type NfeSupplierProposal =
+  | { status: 'existing'; id: string; name: string; document: string }
+  | {
+      status: 'matchedByName';
+      id: string;
+      name: string;
+      tradeName: string | null;
+      document: string;
+    }
+  | {
+      status: 'new';
+      name: string;
+      tradeName: string | null;
+      document: string;
+    };
+
+export interface NfeImportProposal {
+  accessKey: string;
+  number: string;
+  series: string;
+  issueDate: string | null;
+  authorized: boolean;
+  totalAmount: Money;
+  description: string;
+  company: { id: string; legalName: string; cnpj: string };
+  supplier: NfeSupplierProposal;
+  installments: { label: string; dueDate: string | null; amount: Money }[];
+  warnings: { code: NfeWarningCode; message: string }[];
+  possibleDuplicates: BillDuplicate[];
+}
 
 export interface BillDuplicate {
   groupId: string | null;

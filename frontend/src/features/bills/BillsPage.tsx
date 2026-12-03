@@ -8,11 +8,16 @@ import {
   Text,
 } from '@mantine/core';
 import { modals } from '@mantine/modals';
-import { IconAlertTriangle, IconPlus } from '@tabler/icons-react';
+import {
+  IconAlertTriangle,
+  IconFileImport,
+  IconPlus,
+} from '@tabler/icons-react';
 import { useState } from 'react';
 import { BillsFilters } from './BillsFilters';
 import { BillsTable } from './BillsTable';
 import { BillFormModal } from './BillFormModal';
+import { NfeImportModal } from './NfeImportModal';
 import { PaymentModal } from './PaymentModal';
 import { AssignPaymentMethodModal } from '../payments/AssignPaymentMethodModal';
 import { PaymentMethodTotalsPanel } from '../payments/PaymentMethodTotalsPanel';
@@ -36,6 +41,7 @@ export function BillsPage() {
   const { global, screen } = useGlobalFilters();
   const { canWrite, isAdmin } = useAuth();
   const [assigning, setAssigning] = useState(false);
+  const [importingNfe, setImportingNfe] = useState(false);
   const [formState, setFormState] = useState<FormState>({ open: false });
   const [payingBill, setPayingBill] = useState<Bill | null>(null);
 
@@ -117,12 +123,21 @@ export function BillsPage() {
           {global.companyId ? '' : ' · consolidado'}
         </Text>
         {canWrite && (
-          <Button
-            leftSection={<IconPlus size={16} />}
-            onClick={() => setFormState({ open: true, bill: null })}
-          >
-            Nova NF de boletos
-          </Button>
+          <Group gap="xs">
+            <Button
+              variant="default"
+              leftSection={<IconFileImport size={16} />}
+              onClick={() => setImportingNfe(true)}
+            >
+              Importar NF-e
+            </Button>
+            <Button
+              leftSection={<IconPlus size={16} />}
+              onClick={() => setFormState({ open: true, bill: null })}
+            >
+              Nova NF de boletos
+            </Button>
+          </Group>
         )}
       </Group>
 
@@ -178,6 +193,10 @@ export function BillsPage() {
           defaultCompanyId={global.companyId}
           onClose={() => setFormState({ open: false })}
         />
+      )}
+
+      {importingNfe && (
+        <NfeImportModal onClose={() => setImportingNfe(false)} />
       )}
 
       {assigning && (

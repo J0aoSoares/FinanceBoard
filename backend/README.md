@@ -404,6 +404,35 @@ Opcional, até 60 caracteres. Guarda o **número do documento** do boleto (texto
 
 É um **aviso**, não um bloqueio: fornecedores diferentes podem repetir números, e NF complementar ou lançamento refeito são legítimos. O formulário mostra o aviso enquanto o número é digitado e pede confirmação antes de salvar; os `POST`/`PATCH` de boletos não recusam número repetido.
 
+### Importação de NF-e — `POST /bills/import/nfe`
+
+Lê o XML da NF-e e devolve uma **proposta** de cadastro para conferência. **Não salva nada.** ADMIN e OPERATOR.
+
+- `multipart/form-data` com o campo `file`: um arquivo `.xml` de até 2 MB (acima disso, 413).
+- Aceita o `nfeProc` (nota autorizada, com protocolo) e o `NFe` puro (proposta com aviso `NOT_AUTHORIZED`). Com protocolo, só `cStat` 100 ou 150 passa; nota cancelada ou denegada é recusada (422). Uma nota cancelada **depois** da autorização continua com `cStat` 100 no arquivo: o cancelamento vem em evento separado, que só a SEFAZ informa.
+- Só modelo 55 (NF-e); NFC-e é recusada. A chave de acesso tem o dígito verificador conferido.
+- **Segurança:** XML com `<!DOCTYPE` ou `<!ENTITY` é recusado antes do parsing (bloqueia XXE e expansão de entidades). O parser (`fast-xml-parser`) não acessa arquivos nem rede, não processa entidades e lê todos os valores como texto; os valores monetários são validados por regex e somados em `Decimal`.
+- **Empresa:** pelo CNPJ do destinatário; outro destinatário é recusado (422, "Esta nota não foi emitida para nenhuma empresa cadastrada").
+- **Fornecedor:** pelo CNPJ/CPF do emitente (`existing`); se não houver, pelo nome normalizado de um fornecedor sem documento (`matchedByName`, o documento é gravado na confirmação); senão `new`, criado na confirmação. Nome igual com outro documento é recusado (409).
+- **Boletos:** um por `<dup>` (rótulo = `nDup`, vencimento = `dVenc`, valor = `vDup`). Sem `<cobr>`, um boleto com o total da nota e vencimento vazio.
+- **Duplicidade:** a chave de acesso fica em `bill_groups.accessKey` (única). Nota já importada é recusada (409, "Esta NF-e já foi importada em dd/mm/aaaa por Nome"). Boletos do mesmo fornecedor e número lançados à mão aparecem em `possibleDuplicates` (mesma regra de `/bills/duplicates`). Excluir a NF libera a chave.
+
+```jsonc
+{
+  "accessKey": "3526…", "number": "1201", "series": "1", "issueDate": "2026-11-20",
+  "authorized": true, "totalAmount": "15000.00", "description": "Óleo diesel S10 (+1 item)",
+  "company": { "id": "…", "legalName": "…", "cnpj": "…" },
+  "supplier": { "status": "existing" | "matchedByName" | "new", "id": "…", "name": "…", "document": "…" },
+  "installments": [{ "label": "001", "dueDate": "2026-12-20", "amount": "5000.00" }],
+  "warnings": [{ "code": "AMOUNT_MISMATCH", "message": "…" }],
+  "possibleDuplicates": []
+}
+```
+
+Avisos: `NEW_SUPPLIER`, `SUPPLIER_DOCUMENT_LINKED`, `AMOUNT_MISMATCH` (soma das duplicatas ≠ total, não impede salvar), `MISSING_DUE_DATE`, `POSSIBLE_DUPLICATE`, `NOT_AUTHORIZED`.
+
+**Confirmação:** `POST /bills/installments` com `accessKey` e, no lugar de `supplierId`, `newSupplier: { name, document }` quando o fornecedor for `new` ou `matchedByName`. Fornecedor, grupo (com a chave e quem importou, `importedById`) e boletos são gravados na mesma transação.
+
 ### Edição, pagamento e exclusão
 
 Pagar, estornar e editar são **por boleto**, com uma exceção: `documentNumber` e `issueDate` são dados da NF e, ao editar um boleto de grupo, são gravados em **todos os boletos do grupo** (enviar `null` limpa). Boleto pago só aceita `PATCH` com esses dois campos — é assim que se completa a NF que chegou depois do pagamento; para mudar o resto, estorne antes com `DELETE /bills/:id/payment`.

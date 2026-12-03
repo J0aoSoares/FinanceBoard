@@ -10,6 +10,8 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import type { AuthenticatedUser } from '../auth/types/authenticated-user';
 import { BillService } from './bill.service';
 import { CreateBillDto } from './dto/create-bill.dto';
 import { CreateInstallmentsDto } from './dto/create-installments.dto';
@@ -28,8 +30,11 @@ export class BillController {
   }
 
   @Post('installments')
-  createInstallments(@Body() dto: CreateInstallmentsDto) {
-    return this.billService.createInstallments(dto);
+  createInstallments(
+    @Body() dto: CreateInstallmentsDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.billService.createInstallments(dto, user.id);
   }
 
   @Delete('installments/:groupId')

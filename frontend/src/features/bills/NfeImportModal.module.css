@@ -1,0 +1,24 @@
+.dropzone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: var(--fb-space-xl) var(--fb-space-md);
+  color: var(--fb-text);
+  text-align: center;
+  border: var(--fb-border-width) dashed var(--fb-border-strong);
+  border-radius: var(--fb-radius-lg);
+  transition:
+    background-color var(--fb-transition),
+    border-color var(--fb-transition);
+}
+
+.dropzone:hover,
+.dropzone[data-dragging] {
+  background-color: var(--fb-surface-hover);
+  border-color: var(--fb-accent);
+}
+
+.status {
+  white-space: nowrap;
+}

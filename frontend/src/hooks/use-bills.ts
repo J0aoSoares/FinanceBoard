@@ -6,6 +6,7 @@ import {
   deleteBillGroup,
   findBillDuplicates,
   getBillPaymentMethodTotals,
+  importNfe,
   listBills,
   payBill,
   reversePayment,
@@ -77,6 +78,9 @@ export const useCreateInstallments = () =>
     'NF e boletos cadastrados.',
     'Não foi possível cadastrar a NF e os boletos',
   );
+
+export const useImportNfe = () =>
+  useMutation({ mutationFn: (file: File) => importNfe(file) });
 
 export const useDeleteBillGroup = () =>
   useBillMutation(

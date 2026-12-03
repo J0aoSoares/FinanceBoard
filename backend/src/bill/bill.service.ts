@@ -20,11 +20,14 @@ import {
   normalizeBoletoReference,
 } from '../common/digitable-line.util';
 import { documentNumberKey } from '../common/document-number.util';
+import { nameKey } from '../common/name-key.util';
+import { isValidAccessKey } from '../common/nfe-access-key.util';
 import { monthRange, startOfTodayUtc } from '../common/period.util';
 import { CreateBillDto } from './dto/create-bill.dto';
 import {
   CreateInstallmentsDto,
   InstallmentDto,
+  NewSupplierDto,
 } from './dto/create-installments.dto';
 import { FindDuplicatesQueryDto } from './dto/find-duplicates-query.dto';
 import {
@@ -115,7 +118,21 @@ export class BillService {
     }
   }
 
-  async createInstallments(dto: CreateInstallmentsDto) {
+  async createInstallments(
+    dto: CreateInstallmentsDto,
+    importedById: string | null = null,
+  ) {
+    if (dto.newSupplier && dto.supplierId) {
+      throw new BadRequestException(
+        'Informe o fornecedor cadastrado ou o novo fornecedor, não os dois',
+      );
+    }
+    if (dto.accessKey) {
+      if (!isValidAccessKey(dto.accessKey)) {
+        throw new BadRequestException('Chave de acesso da nota é inválida');
+      }
+      await this.assertAccessKeyAvailable(dto.accessKey);
+    }
     const total =
       dto.totalAmount === undefined
         ? null
@@ -167,7 +184,15 @@ export class BillService {
 
     try {
       const groupId = await this.prisma.$transaction(async (tx) => {
-        const group = await tx.billGroup.create({ data: {} });
+        const supplierId = dto.newSupplier
+          ? await this.resolveNewSupplier(tx, dto.newSupplier)
+          : dto.supplierId;
+        const group = await tx.billGroup.create({
+          data: {
+            accessKey: dto.accessKey ?? null,
+            importedById: dto.accessKey ? importedById : null,
+          },
+        });
         await tx.bill.createMany({
           data: installments.map((item, index) => ({
             documentNumber: dto.documentNumber ?? null,
@@ -182,7 +207,7 @@ export class BillService {
             companyId: dto.companyId,
             projectId: dto.projectId ?? null,
             categoryId: dto.categoryId,
-            supplierId: dto.supplierId,
+            supplierId,
             plannedPaymentMethodId: dto.plannedPaymentMethodId ?? null,
             groupId: group.id,
           })),
@@ -197,8 +222,77 @@ export class BillService {
       });
       return bills.map((bill) => this.toResponse(bill));
     } catch (error) {
+      if (dto.accessKey && this.isUniqueViolation(error, 'accessKey')) {
+        await this.assertAccessKeyAvailable(dto.accessKey);
+      }
+      if (this.isUniqueViolation(error, 'nameKey')) {
+        throw new ConflictException(
+          'Já existe um fornecedor com este nome; tente importar de novo',
+        );
+      }
       throw this.translateWriteError(error);
     }
+  }
+
+  async assertAccessKeyAvailable(accessKey: string) {
+    const group = await this.prisma.billGroup.findUnique({
+      where: { accessKey },
+      select: { createdAt: true, importedBy: { select: { name: true } } },
+    });
+    if (!group) {
+      return;
+    }
+    const date = new Intl.DateTimeFormat('pt-BR', {
+      timeZone: 'America/Sao_Paulo',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    }).format(group.createdAt);
+    const author = group.importedBy ? ` por ${group.importedBy.name}` : '';
+    throw new ConflictException(
+      `Esta NF-e já foi importada em ${date}${author}`,
+    );
+  }
+
+  private async resolveNewSupplier(
+    tx: Prisma.TransactionClient,
+    supplier: NewSupplierDto,
+  ) {
+    const byDocument = await tx.supplier.findFirst({
+      where: { document: supplier.document },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true },
+    });
+    if (byDocument) {
+      return byDocument.id;
+    }
+    const key = nameKey(supplier.name);
+    const byName = await tx.supplier.findUnique({ where: { nameKey: key } });
+    if (byName?.document) {
+      throw new ConflictException(
+        `Já existe o fornecedor "${byName.name}" com outro CNPJ/CPF (${byName.document}); ajuste o cadastro antes de importar`,
+      );
+    }
+    if (byName) {
+      await tx.supplier.update({
+        where: { id: byName.id },
+        data: { document: supplier.document },
+      });
+      return byName.id;
+    }
+    const created = await tx.supplier.create({
+      data: { name: supplier.name, nameKey: key, document: supplier.document },
+      select: { id: true },
+    });
+    return created.id;
+  }
+
+  private isUniqueViolation(error: unknown, field: string) {
+    return (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2002' &&
+      String(error.meta?.target ?? '').includes(field)
+    );
   }
 
   async findAll(query: ListBillsQueryDto) {

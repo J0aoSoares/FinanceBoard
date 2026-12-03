@@ -81,8 +81,9 @@ async function send(
   { method = 'GET', params, body, skipAuth }: RequestOptions,
 ): Promise<Response> {
   const headers: Record<string, string> = {};
+  const isForm = body instanceof FormData;
 
-  if (body !== undefined) {
+  if (body !== undefined && !isForm) {
     headers['Content-Type'] = 'application/json';
   }
 
@@ -97,7 +98,8 @@ async function send(
     return await fetch(buildUrl(path, params), {
       method,
       headers: Object.keys(headers).length > 0 ? headers : undefined,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body:
+        body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(0, [

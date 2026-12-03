@@ -11,6 +11,7 @@ import {
   MaxLength,
   ValidateNested,
 } from 'class-validator';
+import { ACCESS_KEY_PATTERN } from '../../common/nfe-access-key.util';
 import { OptionalPaymentDetailsDto } from '../../payment/payment-details.dto';
 import { BillFieldsDto, MONEY_PATTERN, trimmed } from './create-bill.dto';
 
@@ -48,7 +49,33 @@ export class InstallmentDto extends OptionalPaymentDetailsDto {
   paymentDate?: string;
 }
 
+export class NewSupplierDto {
+  @Transform(trimmed)
+  @IsString({ message: 'Nome do fornecedor deve ser um texto' })
+  @IsNotEmpty({ message: 'Nome do fornecedor é obrigatório' })
+  @MaxLength(200, { message: 'Nome do fornecedor deve ter até 200 caracteres' })
+  name!: string;
+
+  @IsString({ message: 'Documento do fornecedor deve ser um texto' })
+  @Matches(/^(\d{11}|\d{14})$/, {
+    message:
+      'Documento do fornecedor deve conter 11 dígitos (CPF) ou 14 dígitos (CNPJ), sem pontuação',
+  })
+  document!: string;
+}
+
 export class CreateInstallmentsDto extends BillFieldsDto {
+  @IsOptional()
+  @Matches(ACCESS_KEY_PATTERN, {
+    message: 'Chave de acesso deve conter 44 dígitos',
+  })
+  accessKey?: string;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => NewSupplierDto)
+  newSupplier?: NewSupplierDto;
+
   @IsOptional()
   @Matches(MONEY_PATTERN, {
     message:

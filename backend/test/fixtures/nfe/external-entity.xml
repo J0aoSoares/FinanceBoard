@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE nfeProc [ <!ENTITY xxe SYSTEM "file:///etc/passwd"> ]>
+<nfeProc><NFe><infNFe Id="NFe1"><ide><nNF>&xxe;</nNF></ide></infNFe></NFe></nfeProc>

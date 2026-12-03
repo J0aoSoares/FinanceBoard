@@ -3,6 +3,8 @@ import type {
   BillDuplicate,
   BillDuplicateQuery,
   CreateInstallmentsInput,
+  NewSupplierInput,
+  NfeImportProposal,
   PaymentDetailsInput,
   PaymentMethodType,
   UpdateBillInput,
@@ -64,6 +66,8 @@ export interface BillFormValues {
   labelPattern: LabelPattern;
   installments: InstallmentRow[];
   generator: GeneratorSettings;
+  accessKey: string | null;
+  newSupplier: NewSupplierInput | null;
 }
 
 const emptyRow = (label: string): InstallmentRow => ({
@@ -88,6 +92,8 @@ export const emptyBillForm = (companyId?: string): BillFormValues => ({
   labelPattern: 'numeric',
   installments: [emptyRow('1')],
   generator: { count: 2, firstDueDate: null, intervalMonths: 1 },
+  accessKey: null,
+  newSupplier: null,
 });
 
 export const billToFormValues = (bill: Bill): BillFormValues => ({
@@ -113,6 +119,48 @@ export const billToFormValues = (bill: Bill): BillFormValues => ({
     },
   ],
 });
+
+export function proposalToFormValues(
+  proposal: NfeImportProposal,
+): BillFormValues {
+  const installments = proposal.installments.map((item) => ({
+    ...emptyRow(item.label),
+    dueDate: item.dueDate,
+    amount: item.amount,
+  }));
+  const sum = installmentsSum(installments);
+  const { supplier } = proposal;
+  return {
+    ...emptyBillForm(proposal.company.id),
+    supplierId: supplier.status === 'new' ? null : supplier.id,
+    newSupplier:
+      supplier.status === 'existing'
+        ? null
+        : { name: supplier.name, document: supplier.document },
+    accessKey: proposal.accessKey,
+    documentNumber: proposal.number,
+    description: proposal.description,
+    issueDate: proposal.issueDate,
+    totalAmount:
+      sum !== null && compareMoney(sum, proposal.totalAmount) === 0
+        ? proposal.totalAmount
+        : '',
+    labelPattern: 'manual',
+    installments,
+  };
+}
+
+export function missingDueDateErrors(
+  proposal: NfeImportProposal,
+): Record<string, string> {
+  return Object.fromEntries(
+    proposal.installments.flatMap((item, index) =>
+      item.dueDate
+        ? []
+        : [[`installments.${index}.dueDate`, 'Vencimento obrigatório']],
+    ),
+  );
+}
 
 export const NO_NF_LABEL = 'Sem NF';
 
@@ -236,7 +284,8 @@ const required = (message: string) => (value: string | null) =>
   value && value.trim() !== '' ? null : message;
 
 export const billFormValidation = {
-  supplierId: required('Fornecedor é obrigatório'),
+  supplierId: (value: string | null, values: BillFormValues) =>
+    values.newSupplier ? null : required('Fornecedor é obrigatório')(value),
   description: required('Descrição é obrigatória'),
   categoryId: required('Categoria é obrigatória'),
   companyId: required('Empresa é obrigatória'),
@@ -307,7 +356,7 @@ function buildFields(values: BillFormValues) {
     description: values.description.trim(),
     companyId: values.companyId!,
     categoryId: values.categoryId!,
-    supplierId: values.supplierId!,
+    ...(values.newSupplier ? {} : { supplierId: values.supplierId! }),
   };
 }
 
@@ -331,6 +380,8 @@ export function buildInstallmentsPayload(
     ...(values.plannedPaymentMethodId
       ? { plannedPaymentMethodId: values.plannedPaymentMethodId }
       : {}),
+    ...(values.newSupplier ? { newSupplier: values.newSupplier } : {}),
+    ...(values.accessKey ? { accessKey: values.accessKey } : {}),
     installments: values.installments.map((row) => {
       const installment = {
         label: row.label.trim(),

@@ -182,11 +182,16 @@ model Supplier {
 }
 
 model BillGroup {
-  id        String   @id @default(cuid())
-  createdAt DateTime @default(now())
+  id           String   @id @default(cuid())
+  accessKey    String?  @unique @db.Char(44)
+  importedById String?
+  createdAt    DateTime @default(now())
+
+  importedBy User? @relation(fields: [importedById], references: [id], onDelete: SetNull)
 
   bills Bill[]
 
+  @@index([importedById])
   @@map("bill_groups")
 }
 
@@ -430,7 +435,8 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  refreshTokens RefreshToken[]
+  refreshTokens      RefreshToken[]
+  importedBillGroups BillGroup[]
 
   @@map("users")
 }

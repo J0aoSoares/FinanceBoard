@@ -5,6 +5,7 @@ import {
   IsOptional,
   IsString,
   Matches,
+  ValidateIf,
 } from 'class-validator';
 import { IntersectionType } from '@nestjs/mapped-types';
 import { OptionalPaymentDetailsDto } from '../../payment/payment-details.dto';
@@ -54,6 +55,7 @@ export class BillFieldsDto {
   @IsNotEmpty({ message: 'Categoria é obrigatória' })
   categoryId!: string;
 
+  @ValidateIf((dto: { newSupplier?: unknown }) => dto.newSupplier === undefined)
   @IsString({ message: 'Fornecedor deve ser um identificador válido' })
   @IsNotEmpty({ message: 'Fornecedor é obrigatório' })
   supplierId!: string;

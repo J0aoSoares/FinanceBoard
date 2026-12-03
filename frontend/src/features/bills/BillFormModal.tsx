@@ -31,7 +31,8 @@ import {
   useCreateInstallments,
   useUpdateBill,
 } from '../../hooks/use-bills';
-import type { Bill, BillDuplicate } from '../../api/types';
+import type { Bill, BillDuplicate, NfeImportProposal } from '../../api/types';
+import { formatDocument } from '../../lib/document';
 import {
   billFormValidation,
   billLabel,
@@ -45,9 +46,12 @@ import {
   hasPaidInstallment,
   hidesDigitableLine,
   nfIdentityChanged,
+  missingDueDateErrors,
+  proposalToFormValues,
   type BillFormValues,
 } from './bill-form';
 import { InstallmentsEditor } from './InstallmentsEditor';
+import { NfeImportSummary } from './NfeImportSummary';
 
 function DuplicateList({ duplicates }: { duplicates: BillDuplicate[] }) {
   return (
@@ -61,15 +65,25 @@ function DuplicateList({ duplicates }: { duplicates: BillDuplicate[] }) {
   );
 }
 
+export interface NfeReview {
+  proposal: NfeImportProposal;
+  position: string;
+  onSkip: () => void;
+  onDiscard: () => void;
+  onImported: () => void;
+}
+
 interface BillFormModalProps {
   bill: Bill | null;
   defaultCompanyId?: string;
+  review?: NfeReview;
   onClose: () => void;
 }
 
 export function BillFormModal({
   bill,
   defaultCompanyId,
+  review,
   onClose,
 }: BillFormModalProps) {
   const createInstallments = useCreateInstallments();
@@ -78,9 +92,12 @@ export function BillFormModal({
 
   const form = useForm<BillFormValues>({
     mode: 'controlled',
-    initialValues: bill
-      ? billToFormValues(bill)
-      : emptyBillForm(defaultCompanyId),
+    initialValues: review
+      ? proposalToFormValues(review.proposal)
+      : bill
+        ? billToFormValues(bill)
+        : emptyBillForm(defaultCompanyId),
+    initialErrors: review ? missingDueDateErrors(review.proposal) : {},
     validate: billFormValidation,
     validateInputOnBlur: true,
   });
@@ -89,6 +106,10 @@ export function BillFormModal({
   const paymentDetails = usePaymentDetails();
   const values = form.getValues();
   const isEditing = bill !== null;
+  const importing = review !== undefined;
+  const newSupplier =
+    review?.proposal.supplier.status === 'new' ? values.newSupplier : null;
+
   const paidAtCreation = !isEditing && hasPaidInstallment(values);
 
   const changePlannedMethod = (id: string | null) => {
@@ -118,7 +139,7 @@ export function BillFormModal({
       : [];
 
   const save = (submitted: BillFormValues) => {
-    const onSuccess = () => onClose();
+    const onSuccess = () => (review ? review.onImported() : onClose());
 
     if (isEditing) {
       updateBill.mutate(
@@ -186,12 +207,19 @@ export function BillFormModal({
     <Modal
       opened
       onClose={onClose}
-      title={isEditing ? `Editar ${billLabel(bill)}` : 'Nova NF de boletos'}
+      title={
+        review
+          ? `Conferir NF-e ${review.proposal.number} · ${review.position}`
+          : isEditing
+            ? `Editar ${billLabel(bill)}`
+            : 'Nova NF de boletos'
+      }
       size="xl"
       centered
     >
       <form onSubmit={form.onSubmit(handleSubmit)}>
         <Stack gap="md">
+          {review && <NfeImportSummary proposal={review.proposal} />}
           {grouped && (
             <Alert
               color="blue"
@@ -226,18 +254,27 @@ export function BillFormModal({
 
           <Grid gap="sm">
             <Grid.Col span={{ base: 12, sm: 6 }}>
-              <SupplierSelect
-                disabled={nfOnly}
-                creatable
-                placeholder="Digite ou selecione o fornecedor"
-                withAsterisk
-                clearable={false}
-                {...form.getInputProps('supplierId')}
-              />
+              {newSupplier ? (
+                <TextInput
+                  label="Fornecedor"
+                  description="Novo: será cadastrado ao confirmar"
+                  readOnly
+                  value={`${newSupplier.name} · ${formatDocument(newSupplier.document)}`}
+                />
+              ) : (
+                <SupplierSelect
+                  disabled={nfOnly || importing}
+                  creatable
+                  placeholder="Digite ou selecione o fornecedor"
+                  withAsterisk
+                  clearable={false}
+                  {...form.getInputProps('supplierId')}
+                />
+              )}
             </Grid.Col>
             <Grid.Col span={{ base: 12, sm: 6 }}>
               <CompanySelect
-                disabled={nfOnly}
+                disabled={nfOnly || importing}
                 placeholder="Selecione a empresa"
                 withAsterisk
                 clearable={false}
@@ -332,15 +369,39 @@ export function BillFormModal({
           )}
 
           <Group justify="flex-end" gap="xs">
-            <Button variant="default" onClick={onClose} disabled={pending}>
-              Cancelar
-            </Button>
+            {review ? (
+              <>
+                <Button
+                  variant="subtle"
+                  color="red"
+                  onClick={review.onDiscard}
+                  disabled={pending}
+                >
+                  Descartar
+                </Button>
+                <Button
+                  variant="default"
+                  onClick={review.onSkip}
+                  disabled={pending}
+                >
+                  Pular
+                </Button>
+              </>
+            ) : (
+              <Button variant="default" onClick={onClose} disabled={pending}>
+                Cancelar
+              </Button>
+            )}
             <Button type="submit" loading={pending}>
-              {isEditing
-                ? 'Salvar alterações'
-                : count === 1
-                  ? 'Cadastrar NF com 1 boleto'
-                  : `Cadastrar NF com ${count} boletos`}
+              {review
+                ? count === 1
+                  ? 'Confirmar com 1 boleto'
+                  : `Confirmar com ${count} boletos`
+                : isEditing
+                  ? 'Salvar alterações'
+                  : count === 1
+                    ? 'Cadastrar NF com 1 boleto'
+                    : `Cadastrar NF com ${count} boletos`}
             </Button>
           </Group>
         </Stack>

@@ -6,6 +6,7 @@ import type {
   BillFilters,
   CreateBillInput,
   CreateInstallmentsInput,
+  NfeImportProposal,
   PaymentDetailsInput,
   PaymentMethodTotals,
   UpdateBillInput,
@@ -22,6 +23,15 @@ export const createBill = (input: CreateBillInput) =>
 
 export const createInstallments = (input: CreateInstallmentsInput) =>
   request<Bill[]>('/bills/installments', { method: 'POST', body: input });
+
+export const importNfe = (file: File) => {
+  const body = new FormData();
+  body.append('file', file);
+  return request<NfeImportProposal>('/bills/import/nfe', {
+    method: 'POST',
+    body,
+  });
+};
 
 export const deleteBillGroup = (groupId: string) =>
   request<null>(`/bills/installments/${groupId}`, { method: 'DELETE' });
